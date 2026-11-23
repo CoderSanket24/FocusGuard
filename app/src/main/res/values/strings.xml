@@ -1,3 +1,14 @@
 <resources>
     <string name="app_name">FocusGuard</string>
+    <string name="accessibility_service_description">FocusGuard monitors active app windows to selectively block short-form video feeds like YouTube Shorts and LinkedIn videos without collecting or transmitting any personal data.</string>
+    <string name="service_active_title">Protection Active</string>
+    <string name="service_active_desc">FocusGuard service is running locally. Short-form video feeds will be blocked according to your rules.</string>
+    <string name="service_inactive_title">Protection Disabled</string>
+    <string name="service_inactive_desc">Accessibility Service is turned off. FocusGuard cannot detect or exit short-form feeds until this is enabled.</string>
+    <string name="btn_enable_service">Open Accessibility Settings</string>
+    <string name="btn_open_app_info">Open App Info</string>
+    <string name="restricted_settings_title">Android 13+ Sideloading Notice</string>
+    <string name="restricted_settings_desc">If the Accessibility toggle is greyed out with "Restricted setting":\n1. Tap "Open App Info" below\n2. Tap the three dots (⋮) in the top-right corner\n3. Select "Allow restricted settings"\n4. Authenticate and return here</string>
+    <string name="privacy_guarantee_title">100% Privacy-First</string>
+    <string name="privacy_guarantee_desc">FocusGuard does not request the INTERNET permission. Everything runs entirely on-device with zero data collection.</string>
 </resources>
