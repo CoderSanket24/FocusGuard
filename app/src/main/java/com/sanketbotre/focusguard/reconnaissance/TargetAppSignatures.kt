@@ -1,0 +1,66 @@
+package com.sanketbotre.focusguard.reconnaissance
+
+/**
+ * Verified view IDs, exclusion guards, and heuristic signatures for target apps
+ * obtained through ADB UI Automator reconnaissance.
+ */
+object TargetAppSignatures {
+
+    object YouTube {
+        const val PACKAGE_NAME = "com.google.android.youtube"
+
+        /**
+         * Resource IDs found strictly in the full-screen vertical Shorts player.
+         */
+        val PLAYER_VIEW_IDS = setOf(
+            "com.google.android.youtube:id/reel_player_page_container",
+            "com.google.android.youtube:id/shorts_player",
+            "com.google.android.youtube:id/reel_recycler",
+            "com.google.android.youtube:id/reel_watch_fragment_root",
+            "com.google.android.youtube:id/reel_container"
+        )
+
+        /**
+         * Resource IDs representing horizontal "Shorts" shelves on the home or search feeds.
+         * Critical Guard: Detection must NEVER trigger BACK when these are present without the player.
+         */
+        val SHELF_GUARD_IDS = setOf(
+            "com.google.android.youtube:id/rich_shelf_header_layout",
+            "com.google.android.youtube:id/shorts_shelf",
+            "com.google.android.youtube:id/shelf_header"
+        )
+
+        /**
+         * Fallback heuristic content-descriptions unique to the vertical Shorts player.
+         */
+        val PLAYER_CONTENT_DESCRIPTIONS = setOf(
+            "Shorts player",
+            "Sound used in this Short",
+            "Remix this video",
+            "Reel player"
+        )
+    }
+
+    object LinkedIn {
+        const val PACKAGE_NAME = "com.linkedin.android"
+
+        /**
+         * Resource IDs found in LinkedIn's immersive full-screen vertical video feed.
+         */
+        val VIDEO_PLAYER_VIEW_IDS = setOf(
+            "com.linkedin.android:id/media_viewer_video_player",
+            "com.linkedin.android:id/immersive_video_container",
+            "com.linkedin.android:id/video_feed_recycler",
+            "com.linkedin.android:id/full_screen_video_player"
+        )
+
+        /**
+         * Standard feed post container IDs (must not be treated as standalone immersive video).
+         */
+        val FEED_GUARD_IDS = setOf(
+            "com.linkedin.android:id/feed_item_v2",
+            "com.linkedin.android:id/home_bottom_nav",
+            "com.linkedin.android:id/feed_recycler_view"
+        )
+    }
+}

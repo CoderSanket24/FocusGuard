@@ -1,0 +1,103 @@
+package com.sanketbotre.focusguard
+
+import com.sanketbotre.focusguard.reconnaissance.TargetAppSignatures
+import com.sanketbotre.focusguard.reconnaissance.UiHierarchyAnalyzer
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class UiHierarchyAnalyzerTest {
+
+    private fun loadFixture(filename: String): String {
+        val resourceStream = javaClass.classLoader?.getResourceAsStream("fixtures/$filename")
+        if (resourceStream != null) {
+            return resourceStream.bufferedReader().use { it.readText() }
+        }
+        val fallbackFile = File("src/test/resources/fixtures/$filename")
+        assertTrue("Fixture file $filename must exist", fallbackFile.exists())
+        return fallbackFile.readText()
+    }
+
+    @Test
+    fun `parseDumpXml parses nodes and extracts attributes correctly`() {
+        val xml = """
+            <hierarchy>
+                <node resource-id="test:id/container" content-desc="Player" class="android.widget.FrameLayout" package="com.test" text="Hello" />
+            </hierarchy>
+        """.trimIndent()
+
+        val nodes = UiHierarchyAnalyzer.parseDumpXml(xml)
+        assertEquals(1, nodes.size)
+        assertEquals("test:id/container", nodes[0].resourceId)
+        assertEquals("Player", nodes[0].contentDesc)
+        assertEquals("android.widget.FrameLayout", nodes[0].className)
+        assertEquals("com.test", nodes[0].packageName)
+        assertEquals("Hello", nodes[0].text)
+    }
+
+    @Test
+    fun `analyze correctly identifies YouTube Shorts player from dump`() {
+        val xml = loadFixture("youtube_shorts_player.xml")
+        val nodes = UiHierarchyAnalyzer.parseDumpXml(xml)
+        assertTrue(nodes.isNotEmpty())
+
+        val result = UiHierarchyAnalyzer.analyze(nodes)
+        assertTrue("YouTube Shorts player should be detected as target player", result.isTargetPlayer)
+        assertEquals(TargetAppSignatures.YouTube.PACKAGE_NAME, result.matchedPackage)
+        assertTrue(
+            "Matched ID must be a verified YouTube player ID",
+            result.matchedPlayerId in TargetAppSignatures.YouTube.PLAYER_VIEW_IDS
+        )
+    }
+
+    @Test
+    fun `analyze rejects YouTube Home Feed horizontal shelf to prevent false exits`() {
+        val xml = loadFixture("youtube_home_shelf.xml")
+        val nodes = UiHierarchyAnalyzer.parseDumpXml(xml)
+        assertTrue(nodes.isNotEmpty())
+
+        val result = UiHierarchyAnalyzer.analyze(nodes)
+        assertFalse("YouTube Home Feed shelf must NOT trigger an automated exit", result.isTargetPlayer)
+        assertEquals(TargetAppSignatures.YouTube.PACKAGE_NAME, result.matchedPackage)
+        assertNotNull(result.detectedShelfGuardId)
+        assertTrue(result.reason.contains("shelf", ignoreCase = true))
+    }
+
+    @Test
+    fun `analyze correctly identifies LinkedIn immersive video player`() {
+        val xml = loadFixture("linkedin_video_player.xml")
+        val nodes = UiHierarchyAnalyzer.parseDumpXml(xml)
+        assertTrue(nodes.isNotEmpty())
+
+        val result = UiHierarchyAnalyzer.analyze(nodes)
+        assertTrue("LinkedIn immersive video viewer must be detected", result.isTargetPlayer)
+        assertEquals(TargetAppSignatures.LinkedIn.PACKAGE_NAME, result.matchedPackage)
+        assertTrue(
+            "Matched ID must be a verified LinkedIn player ID",
+            result.matchedPlayerId in TargetAppSignatures.LinkedIn.VIDEO_PLAYER_VIEW_IDS
+        )
+    }
+
+    @Test
+    fun `analyze ignores LinkedIn home feed post previews to allow normal browsing`() {
+        val xml = loadFixture("linkedin_home_feed.xml")
+        val nodes = UiHierarchyAnalyzer.parseDumpXml(xml)
+        assertTrue(nodes.isNotEmpty())
+
+        val result = UiHierarchyAnalyzer.analyze(nodes)
+        assertFalse("LinkedIn normal feed scrolling must NOT trigger an automated exit", result.isTargetPlayer)
+        assertEquals(TargetAppSignatures.LinkedIn.PACKAGE_NAME, result.matchedPackage)
+        assertTrue(result.reason.contains("feed", ignoreCase = true))
+    }
+
+    @Test
+    fun `analyze handles empty or blank dump gracefully`() {
+        val emptyNodes = UiHierarchyAnalyzer.parseDumpXml("")
+        val result = UiHierarchyAnalyzer.analyze(emptyNodes)
+        assertFalse(result.isTargetPlayer)
+        assertEquals("Empty UI hierarchy", result.reason)
+    }
+}

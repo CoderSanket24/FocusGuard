@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy rotation="0">
+  <node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="com.google.android.youtube" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,0][1080,2400]">
+    <node index="0" text="" resource-id="com.google.android.youtube:id/reel_watch_fragment_root" class="android.view.ViewGroup" package="com.google.android.youtube" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,0][1080,2400]">
+      <node index="0" text="" resource-id="com.google.android.youtube:id/reel_player_page_container" class="android.widget.FrameLayout" package="com.google.android.youtube" content-desc="Shorts player" checkable="false" checked="false" clickable="true" enabled="true" focusable="true" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,0][1080,2400]">
+        <node index="1" text="" resource-id="com.google.android.youtube:id/like_button" class="android.widget.ImageView" package="com.google.android.youtube" content-desc="Like this video" checkable="false" checked="false" clickable="true" enabled="true" focusable="true" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[936,1400][1056,1520]" />
+        <node index="2" text="" resource-id="com.google.android.youtube:id/remix_button" class="android.widget.ImageView" package="com.google.android.youtube" content-desc="Remix this video" checkable="false" checked="false" clickable="true" enabled="true" focusable="true" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[936,1600][1056,1720]" />
+      </node>
+    </node>
+  </node>
+</hierarchy>
