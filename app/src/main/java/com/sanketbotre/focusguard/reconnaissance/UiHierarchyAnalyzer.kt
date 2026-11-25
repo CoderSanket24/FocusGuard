@@ -1,5 +1,8 @@
 package com.sanketbotre.focusguard.reconnaissance
 
+import com.sanketbotre.focusguard.rules.RuleMatchResult
+import com.sanketbotre.focusguard.rules.RuleRegistry
+import com.sanketbotre.focusguard.rules.UiInspector
 import org.w3c.dom.Element
 import org.w3c.dom.Node
 import org.xml.sax.InputSource
@@ -21,6 +24,32 @@ data class AnalysisResult(
     val detectedShelfGuardId: String? = null,
     val reason: String
 )
+
+/**
+ * [UiInspector] backed by parsed XML dump nodes for offline reconnaissance and unit testing.
+ */
+class DumpNodeUiInspector(nodes: List<DumpNode>) : UiInspector {
+
+    private val resourceIdSet: Set<String> = nodes
+        .asSequence()
+        .map { it.resourceId }
+        .filter { it.isNotBlank() }
+        .toSet()
+
+    private val contentDescSet: Set<String> = nodes
+        .asSequence()
+        .map { it.contentDesc }
+        .filter { it.isNotBlank() }
+        .toSet()
+
+    override fun findFirstPresentViewId(viewIds: Collection<String>): String? {
+        return resourceIdSet.firstOrNull { it in viewIds }
+    }
+
+    override fun findFirstMatchingContentDescription(descriptions: Collection<String>): String? {
+        return contentDescSet.firstOrNull { it in descriptions }
+    }
+}
 
 object UiHierarchyAnalyzer {
 
@@ -55,7 +84,7 @@ object UiHierarchyAnalyzer {
     }
 
     /**
-     * Analyzes extracted nodes against target app signatures (YouTube and LinkedIn).
+     * Analyzes extracted nodes against [RuleRegistry] rules (YouTube and LinkedIn).
      * Strictly differentiates vertical players from feed shelves.
      */
     fun analyze(nodes: List<DumpNode>): AnalysisResult {
@@ -66,79 +95,46 @@ object UiHierarchyAnalyzer {
             )
         }
 
-        val allIds = nodes.map { it.resourceId }.filter { it.isNotBlank() }.toSet()
-        val allContentDescs = nodes.map { it.contentDesc }.filter { it.isNotBlank() }.toSet()
+        val inspector = DumpNodeUiInspector(nodes)
+        val packagesInDump = nodes.asSequence()
+            .map { it.packageName }
+            .filter { it.isNotBlank() }
+            .toSet()
 
-        // 1. Evaluate YouTube
-        val ytShelfId = allIds.firstOrNull { it in TargetAppSignatures.YouTube.SHELF_GUARD_IDS }
-        val ytPlayerId = allIds.firstOrNull { it in TargetAppSignatures.YouTube.PLAYER_VIEW_IDS }
-        val ytContentDesc = allContentDescs.firstOrNull { it in TargetAppSignatures.YouTube.PLAYER_CONTENT_DESCRIPTIONS }
+        val candidateRules = if (packagesInDump.isNotEmpty()) {
+            packagesInDump.mapNotNull { RuleRegistry.getRuleForPackage(it) }
+        } else {
+            RuleRegistry.allRules
+        }
 
-        if (ytPlayerId != null) {
-            // Check if this dump is actually just a home feed shelf
-            if (ytShelfId != null && ytPlayerId != "com.google.android.youtube:id/reel_recycler") {
-                return AnalysisResult(
-                    isTargetPlayer = false,
-                    matchedPackage = TargetAppSignatures.YouTube.PACKAGE_NAME,
-                    detectedShelfGuardId = ytShelfId,
-                    reason = "Protected by shelf guard: View belongs to horizontal feed shelf ($ytShelfId), not full-screen player"
-                )
+        var guardResult: RuleMatchResult? = null
+        for (rule in candidateRules) {
+            val result = rule.evaluate(inspector)
+            if (result.isMatch) {
+                return result.toAnalysisResult()
             }
-            return AnalysisResult(
-                isTargetPlayer = true,
-                matchedPackage = TargetAppSignatures.YouTube.PACKAGE_NAME,
-                matchedPlayerId = ytPlayerId,
-                reason = "YouTube Shorts player detected via resource-id: $ytPlayerId"
-            )
-        }
-
-        // Secondary YouTube heuristic: Content Description
-        if (ytContentDesc != null && ytShelfId == null) {
-            return AnalysisResult(
-                isTargetPlayer = true,
-                matchedPackage = TargetAppSignatures.YouTube.PACKAGE_NAME,
-                reason = "YouTube Shorts player detected via heuristic content-desc: $ytContentDesc"
-            )
-        }
-
-        if (ytShelfId != null) {
-            return AnalysisResult(
-                isTargetPlayer = false,
-                matchedPackage = TargetAppSignatures.YouTube.PACKAGE_NAME,
-                detectedShelfGuardId = ytShelfId,
-                reason = "Safe: YouTube horizontal Shorts shelf present on main feed, ignoring"
-            )
-        }
-
-        // 2. Evaluate LinkedIn
-        val lnVideoId = allIds.firstOrNull { it in TargetAppSignatures.LinkedIn.VIDEO_PLAYER_VIEW_IDS }
-        val lnFeedId = allIds.firstOrNull { it in TargetAppSignatures.LinkedIn.FEED_GUARD_IDS }
-
-        if (lnVideoId != null) {
-            // Ensure this is the dedicated immersive player rather than standard inline feed item
-            if (lnFeedId != null && lnVideoId == "com.linkedin.android:id/media_viewer_video_player") {
-                // If the entire home feed navigation is present, check if it's immersive or inline preview
-                val hasBottomNav = allIds.contains("com.linkedin.android:id/home_bottom_nav")
-                if (hasBottomNav) {
-                    return AnalysisResult(
-                        isTargetPlayer = false,
-                        matchedPackage = TargetAppSignatures.LinkedIn.PACKAGE_NAME,
-                        detectedShelfGuardId = lnFeedId,
-                        reason = "Safe: LinkedIn inline feed video preview on home feed, not full-screen video viewer"
-                    )
-                }
+            if (result.guardViewId != null && guardResult == null) {
+                guardResult = result
             }
-            return AnalysisResult(
-                isTargetPlayer = true,
-                matchedPackage = TargetAppSignatures.LinkedIn.PACKAGE_NAME,
-                matchedPlayerId = lnVideoId,
-                reason = "LinkedIn immersive video viewer detected via resource-id: $lnVideoId"
-            )
+        }
+
+        if (guardResult != null) {
+            return guardResult.toAnalysisResult()
         }
 
         return AnalysisResult(
             isTargetPlayer = false,
             reason = "No target short-form video players matched"
+        )
+    }
+
+    private fun RuleMatchResult.toAnalysisResult(): AnalysisResult {
+        return AnalysisResult(
+            isTargetPlayer = isMatch,
+            matchedPackage = packageName,
+            matchedPlayerId = matchedViewId,
+            detectedShelfGuardId = guardViewId,
+            reason = reason
         )
     }
 }

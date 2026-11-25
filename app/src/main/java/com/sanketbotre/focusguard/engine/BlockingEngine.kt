@@ -1,0 +1,88 @@
+package com.sanketbotre.focusguard.engine
+
+import android.view.accessibility.AccessibilityEvent
+import com.sanketbotre.focusguard.rules.AppRule
+import com.sanketbotre.focusguard.rules.RuleMatchResult
+import com.sanketbotre.focusguard.rules.RuleRegistry
+import com.sanketbotre.focusguard.rules.UiInspector
+
+sealed class EngineDecision {
+    data class Ignored(val reason: String) : EngineDecision()
+    data class InCooldown(val packageName: String, val remainingMs: Long) : EngineDecision()
+    data class NoMatch(val packageName: String, val result: RuleMatchResult) : EngineDecision()
+    data class DryRunBlocked(val rule: AppRule, val result: RuleMatchResult) : EngineDecision()
+    data class Blocked(
+        val rule: AppRule,
+        val result: RuleMatchResult,
+        val backActionSucceeded: Boolean
+    ) : EngineDecision()
+}
+
+/**
+ * Coordinates event filtering, active-window safety checks, rule evaluation,
+ * debouncing, dry-run logging, and back-action dispatch.
+ */
+class BlockingEngine(
+    private val ruleRegistry: RuleRegistry = RuleRegistry,
+    private val debouncer: Debouncer
+) {
+
+    fun processEvent(
+        eventType: Int,
+        eventPackageName: String?,
+        rootPackageName: String?,
+        inspectorProvider: () -> UiInspector?,
+        enabledPackages: Set<String> = ruleRegistry.getSupportedPackages(),
+        isDryRun: Boolean = false,
+        onTriggerBack: () -> Boolean
+    ): EngineDecision {
+        if (!isRelevantEventType(eventType)) {
+            return EngineDecision.Ignored("Unsupported event type: $eventType")
+        }
+
+        if (eventPackageName.isNullOrBlank()) {
+            return EngineDecision.Ignored("Missing event package name")
+        }
+
+        if (eventPackageName !in enabledPackages) {
+            return EngineDecision.Ignored("Package disabled or unmonitored: $eventPackageName")
+        }
+
+        val rule = ruleRegistry.getRuleForPackage(eventPackageName)
+            ?: return EngineDecision.Ignored("No rule registered for package: $eventPackageName")
+
+        if (rootPackageName != null && rootPackageName != rule.packageName) {
+            return EngineDecision.Ignored(
+                "Active root window belongs to $rootPackageName, expected ${rule.packageName}"
+            )
+        }
+
+        if (debouncer.isInCooldown()) {
+            return EngineDecision.InCooldown(rule.packageName, debouncer.remainingCooldownMs())
+        }
+
+        val inspector = inspectorProvider()
+            ?: return EngineDecision.Ignored("Active window root unavailable")
+
+        val matchResult = rule.evaluate(inspector)
+        if (!matchResult.isMatch) {
+            return EngineDecision.NoMatch(rule.packageName, matchResult)
+        }
+
+        if (!debouncer.tryAcquire()) {
+            return EngineDecision.InCooldown(rule.packageName, debouncer.remainingCooldownMs())
+        }
+
+        if (isDryRun) {
+            return EngineDecision.DryRunBlocked(rule, matchResult)
+        }
+
+        val succeeded = onTriggerBack()
+        return EngineDecision.Blocked(rule, matchResult, succeeded)
+    }
+
+    private fun isRelevantEventType(eventType: Int): Boolean {
+        return eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
+            eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+    }
+}

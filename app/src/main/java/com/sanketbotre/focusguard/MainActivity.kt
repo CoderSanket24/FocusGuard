@@ -28,11 +28,13 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -54,6 +56,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.sanketbotre.focusguard.engine.FocusGuardService
+import com.sanketbotre.focusguard.rules.RuleRegistry
 import com.sanketbotre.focusguard.ui.theme.FocusGuardTheme
 import com.sanketbotre.focusguard.util.AccessibilityUtils
 
@@ -383,6 +387,8 @@ fun WiringStatusCard(
     isActive: Boolean,
     modifier: Modifier = Modifier
 ) {
+    var isDryRun by remember { mutableStateOf(FocusGuardService.isDryRunMode) }
+
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -396,7 +402,7 @@ fun WiringStatusCard(
                 .padding(16.dp)
         ) {
             Text(
-                text = "Phase 1: Wiring & Diagnostics",
+                text = "Engine & Diagnostics",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
@@ -405,7 +411,42 @@ fun WiringStatusCard(
             StatusItem(label = "Service Declared in Manifest", isOk = true)
             StatusItem(label = "XML Config Bound", isOk = true)
             StatusItem(label = "INTERNET Permission Absent", isOk = true)
+            StatusItem(
+                label = "Blocking Rules Loaded (${RuleRegistry.allRules.size})",
+                isOk = RuleRegistry.allRules.isNotEmpty()
+            )
             StatusItem(label = "Service Active in System", isOk = isActive)
+
+            Spacer(modifier = Modifier.height(8.dp))
+            HorizontalDivider()
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(
+                        text = "Dry-Run Mode (Log Only)",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Logs matches to Logcat without triggering Back",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = isDryRun,
+                    onCheckedChange = { checked ->
+                        isDryRun = checked
+                        FocusGuardService.isDryRunMode = checked
+                    }
+                )
+            }
         }
     }
 }
