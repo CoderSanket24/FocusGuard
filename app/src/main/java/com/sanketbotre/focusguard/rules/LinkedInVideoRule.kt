@@ -11,6 +11,8 @@ object LinkedInVideoRule : AppRule {
     override val packageName: String = TargetAppSignatures.LinkedIn.PACKAGE_NAME
     override val appName: String = "LinkedIn"
     override val prefKey: String = "block_linkedin"
+    override val targetDescription: String =
+        "Blocks immersive full-screen vertical video feeds while preserving normal feed posts and messaging."
 
     private const val MEDIA_VIEWER_PLAYER_ID = "com.linkedin.android:id/media_viewer_video_player"
     private const val HOME_BOTTOM_NAV_ID = "com.linkedin.android:id/home_bottom_nav"

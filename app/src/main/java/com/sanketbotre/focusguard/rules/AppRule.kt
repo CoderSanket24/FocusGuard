@@ -41,6 +41,7 @@ interface AppRule {
     val packageName: String
     val appName: String
     val prefKey: String
+    val targetDescription: String
 
     fun evaluate(inspector: UiInspector): RuleMatchResult
 }

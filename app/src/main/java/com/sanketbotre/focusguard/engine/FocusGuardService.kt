@@ -1,12 +1,22 @@
 package com.sanketbotre.focusguard.engine
 
 import android.accessibilityservice.AccessibilityService
+import android.content.SharedPreferences
 import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
+import com.sanketbotre.focusguard.data.PrefsManager
 import com.sanketbotre.focusguard.rules.RuleRegistry
 
 class FocusGuardService : AccessibilityService() {
+
+    private lateinit var prefsManager: PrefsManager
+
+    @Volatile
+    private var enabledPackages: Set<String> = emptySet()
+
+    @Volatile
+    private var dryRunMode: Boolean = false
 
     private val debouncer = Debouncer(
         cooldownMs = Debouncer.DEFAULT_COOLDOWN_MS,
@@ -18,14 +28,45 @@ class FocusGuardService : AccessibilityService() {
         debouncer = debouncer
     )
 
+    // Keep strong reference: SharedPreferences uses WeakHashMap internally for listeners.
+    private val prefChangeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        Log.d(TAG, "Preference changed ($key); updating dynamic package filter.")
+        syncPreferencesAndFilter()
+    }
+
     override fun onServiceConnected() {
         super.onServiceConnected()
+        prefsManager = PrefsManager.getInstance(this)
+        prefsManager.registerListener(prefChangeListener)
         isRunning = true
         debouncer.reset()
+        syncPreferencesAndFilter()
         Log.i(
             TAG,
-            "FocusGuard Accessibility Service connected. Loaded ${RuleRegistry.allRules.size} rules. Dry-run=${isDryRunMode}"
+            "FocusGuard Accessibility Service connected. Loaded ${RuleRegistry.allRules.size} rules."
         )
+    }
+
+    private fun syncPreferencesAndFilter() {
+        if (!::prefsManager.isInitialized) return
+
+        val packages = prefsManager.getEnabledPackages()
+        val isDryRun = prefsManager.isDryRunMode()
+
+        enabledPackages = packages
+        dryRunMode = isDryRun
+        activeMonitoredPackages = packages
+
+        try {
+            val updatedInfo = ServicePackageFilter.applyFilter(serviceInfo, packages)
+            serviceInfo = updatedInfo
+            Log.i(
+                TAG,
+                "Dynamic filter applied -> packageNames=${updatedInfo.packageNames?.joinToString()}, dryRun=$isDryRun"
+            )
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to update AccessibilityServiceInfo packageNames", e)
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -50,7 +91,8 @@ class FocusGuardService : AccessibilityService() {
             eventPackageName = pkgName,
             rootPackageName = rootNode?.packageName?.toString(),
             inspectorProvider = { rootNode?.let { AccessibilityNodeUiInspector(it) } },
-            isDryRun = isDryRunMode,
+            enabledPackages = enabledPackages,
+            isDryRun = dryRunMode,
             onTriggerBack = { performGlobalAction(GLOBAL_ACTION_BACK) }
         )
 
@@ -100,6 +142,10 @@ class FocusGuardService : AccessibilityService() {
 
     override fun onDestroy() {
         super.onDestroy()
+        if (::prefsManager.isInitialized) {
+            prefsManager.unregisterListener(prefChangeListener)
+        }
+        activeMonitoredPackages = emptySet()
         isRunning = false
         debouncer.reset()
         Log.i(TAG, "FocusGuard Accessibility Service destroyed.")
@@ -113,6 +159,7 @@ class FocusGuardService : AccessibilityService() {
             private set
 
         @Volatile
-        var isDryRunMode: Boolean = false
+        var activeMonitoredPackages: Set<String> = emptySet()
+            private set
     }
 }

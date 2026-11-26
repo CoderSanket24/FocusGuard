@@ -11,6 +11,8 @@ object YouTubeShortsRule : AppRule {
     override val packageName: String = TargetAppSignatures.YouTube.PACKAGE_NAME
     override val appName: String = "YouTube"
     override val prefKey: String = "block_youtube"
+    override val targetDescription: String =
+        "Blocks full-screen vertical Shorts player while keeping Home, Search, and long-form videos untouched."
 
     private const val REEL_RECYCLER_ID = "com.google.android.youtube:id/reel_recycler"
 
