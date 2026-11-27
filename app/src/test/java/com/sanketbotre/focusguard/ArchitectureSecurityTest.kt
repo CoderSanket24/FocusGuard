@@ -39,6 +39,17 @@ class ArchitectureSecurityTest {
     }
 
     @Test
+    fun `manifest declares battery optimization exemption permission`() {
+        val manifestFile = File("src/main/AndroidManifest.xml")
+        val content = manifestFile.readText()
+
+        assertTrue(
+            "Manifest must declare REQUEST_IGNORE_BATTERY_OPTIMIZATIONS for background stability",
+            content.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS")
+        )
+    }
+
+    @Test
     fun `accessibility config xml has correct event types and window content retrieval`() {
         val configFile = File("src/main/res/xml/accessibility_service_config.xml")
         assertTrue("accessibility_service_config.xml must exist", configFile.exists())

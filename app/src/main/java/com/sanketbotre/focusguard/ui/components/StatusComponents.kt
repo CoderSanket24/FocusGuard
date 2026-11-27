@@ -266,6 +266,7 @@ fun PrivacyGuaranteeCard(modifier: Modifier = Modifier) {
 @Composable
 fun WiringStatusCard(
     isActive: Boolean,
+    isBatteryExempt: Boolean,
     enabledPackageCount: Int,
     isDryRun: Boolean,
     onDryRunToggle: (Boolean) -> Unit,
@@ -301,6 +302,7 @@ fun WiringStatusCard(
                 label = "Dynamic Package Filter ($enabledPackageCount active)",
                 isOk = isActive
             )
+            StatusItem(label = "Battery Optimization Exempt", isOk = isBatteryExempt)
             StatusItem(label = "Service Active in System", isOk = isActive)
 
             Spacer(modifier = Modifier.height(8.dp))

@@ -61,10 +61,17 @@ class BlockingEngine(
             return EngineDecision.InCooldown(rule.packageName, debouncer.remainingCooldownMs())
         }
 
-        val inspector = inspectorProvider()
-            ?: return EngineDecision.Ignored("Active window root unavailable")
+        val inspector = try {
+            inspectorProvider()
+        } catch (e: Exception) {
+            return EngineDecision.Ignored("UI inspection provider failed: ${e.javaClass.simpleName}")
+        } ?: return EngineDecision.Ignored("Active window root unavailable")
 
-        val matchResult = rule.evaluate(inspector)
+        val matchResult = try {
+            rule.evaluate(inspector)
+        } catch (e: Exception) {
+            return EngineDecision.Ignored("Rule evaluation failed: ${e.javaClass.simpleName}")
+        }
         if (!matchResult.isMatch) {
             return EngineDecision.NoMatch(rule.packageName, matchResult)
         }
@@ -77,7 +84,11 @@ class BlockingEngine(
             return EngineDecision.DryRunBlocked(rule, matchResult)
         }
 
-        val succeeded = onTriggerBack()
+        val succeeded = try {
+            onTriggerBack()
+        } catch (_: Exception) {
+            false
+        }
         return EngineDecision.Blocked(rule, matchResult, succeeded)
     }
 

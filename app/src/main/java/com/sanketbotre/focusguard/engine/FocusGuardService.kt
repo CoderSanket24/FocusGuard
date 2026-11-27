@@ -37,6 +37,7 @@ class FocusGuardService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         prefsManager = PrefsManager.getInstance(this)
+        prefsManager.unregisterListener(prefChangeListener)
         prefsManager.registerListener(prefChangeListener)
         isRunning = true
         debouncer.reset()
@@ -48,7 +49,7 @@ class FocusGuardService : AccessibilityService() {
     }
 
     private fun syncPreferencesAndFilter() {
-        if (!::prefsManager.isInitialized) return
+        if (!isRunning || !::prefsManager.isInitialized) return
 
         val packages = prefsManager.getEnabledPackages()
         val isDryRun = prefsManager.isDryRunMode()
@@ -86,14 +87,27 @@ class FocusGuardService : AccessibilityService() {
             null
         }
 
+        val rootPkgName = try {
+            rootNode?.packageName?.toString()
+        } catch (_: Exception) {
+            null
+        }
+
         val decision = blockingEngine.processEvent(
             eventType = event.eventType,
             eventPackageName = pkgName,
-            rootPackageName = rootNode?.packageName?.toString(),
+            rootPackageName = rootPkgName,
             inspectorProvider = { rootNode?.let { AccessibilityNodeUiInspector(it) } },
             enabledPackages = enabledPackages,
             isDryRun = dryRunMode,
-            onTriggerBack = { performGlobalAction(GLOBAL_ACTION_BACK) }
+            onTriggerBack = {
+                try {
+                    performGlobalAction(GLOBAL_ACTION_BACK)
+                } catch (e: Exception) {
+                    Log.w(TAG, "performGlobalAction(GLOBAL_ACTION_BACK) threw exception", e)
+                    false
+                }
+            }
         )
 
         logDecision(decision)

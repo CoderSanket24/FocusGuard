@@ -37,13 +37,20 @@ class AccessibilityNodeUiInspector(
             val (node, depth) = queue.removeFirst()
             visited++
 
-            val desc = try {
-                node.contentDescription?.toString()
+            val isEditable = try {
+                node.isEditable
             } catch (_: Exception) {
-                null
+                false
             }
-            if (!desc.isNullOrEmpty() && desc in descriptionSet) {
-                return desc
+            if (!isEditable) {
+                val desc = try {
+                    node.contentDescription?.toString()
+                } catch (_: Exception) {
+                    null
+                }
+                if (!desc.isNullOrEmpty() && desc in descriptionSet) {
+                    return desc
+                }
             }
 
             if (depth < MAX_DEPTH) {

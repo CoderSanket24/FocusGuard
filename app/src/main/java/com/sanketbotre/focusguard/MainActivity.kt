@@ -40,12 +40,14 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.sanketbotre.focusguard.data.PrefsManager
 import com.sanketbotre.focusguard.rules.RuleRegistry
 import com.sanketbotre.focusguard.ui.components.AppTogglesCard
+import com.sanketbotre.focusguard.ui.components.BatteryOptimizationCard
 import com.sanketbotre.focusguard.ui.components.PrivacyGuaranteeCard
 import com.sanketbotre.focusguard.ui.components.RestrictedSettingsCard
 import com.sanketbotre.focusguard.ui.components.StatusBanner
 import com.sanketbotre.focusguard.ui.components.WiringStatusCard
 import com.sanketbotre.focusguard.ui.theme.FocusGuardTheme
 import com.sanketbotre.focusguard.util.AccessibilityUtils
+import com.sanketbotre.focusguard.util.BatteryOptimizationUtils
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -69,6 +71,9 @@ fun FocusGuardApp() {
     var isServiceActive by remember {
         mutableStateOf(AccessibilityUtils.isServiceEnabled(context))
     }
+    var isBatteryExempt by remember {
+        mutableStateOf(BatteryOptimizationUtils.isIgnoringBatteryOptimizations(context))
+    }
     var ruleStates by remember {
         mutableStateOf(prefsManager.getAllRuleStates())
     }
@@ -76,11 +81,12 @@ fun FocusGuardApp() {
         mutableStateOf(prefsManager.isDryRunMode())
     }
 
-    // Automatically re-query service and preference status when returning from system settings
+    // Automatically re-query service, battery exemption, and preference status on resume
     DisposableEffect(lifecycleOwner, prefsManager) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 isServiceActive = AccessibilityUtils.isServiceEnabled(context)
+                isBatteryExempt = BatteryOptimizationUtils.isIgnoringBatteryOptimizations(context)
                 ruleStates = prefsManager.getAllRuleStates()
                 isDryRun = prefsManager.isDryRunMode()
             }
@@ -136,7 +142,10 @@ fun FocusGuardApp() {
             StatusBanner(
                 isActive = isServiceActive,
                 onEnableServiceClick = {
-                    context.startActivity(AccessibilityUtils.getAccessibilitySettingsIntent())
+                    BatteryOptimizationUtils.safeStartActivity(
+                        context,
+                        AccessibilityUtils.getAccessibilitySettingsIntent()
+                    )
                 }
             )
 
@@ -148,7 +157,8 @@ fun FocusGuardApp() {
             ) {
                 RestrictedSettingsCard(
                     onOpenAppInfoClick = {
-                        context.startActivity(
+                        BatteryOptimizationUtils.safeStartActivity(
+                            context,
                             AccessibilityUtils.getAppDetailsSettingsIntent(context.packageName)
                         )
                     }
@@ -166,12 +176,21 @@ fun FocusGuardApp() {
                 }
             )
 
+            // OEM Battery Optimization Hardening Card
+            BatteryOptimizationCard(
+                isExempt = isBatteryExempt,
+                onRequestExemptionClick = {
+                    BatteryOptimizationUtils.openBatteryOptimizationExemption(context)
+                }
+            )
+
             // Privacy Guarantee Card
             PrivacyGuaranteeCard()
 
             // Engine & Diagnostics Card
             WiringStatusCard(
                 isActive = isServiceActive,
+                isBatteryExempt = isBatteryExempt,
                 enabledPackageCount = enabledCount,
                 isDryRun = isDryRun,
                 onDryRunToggle = { enabled ->

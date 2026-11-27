@@ -11,4 +11,9 @@
     <string name="restricted_settings_desc">If the Accessibility toggle is greyed out with "Restricted setting":\n1. Tap "Open App Info" below\n2. Tap the three dots (⋮) in the top-right corner\n3. Select "Allow restricted settings"\n4. Authenticate and return here</string>
     <string name="privacy_guarantee_title">100% Privacy-First</string>
     <string name="privacy_guarantee_desc">FocusGuard does not request the INTERNET permission. Everything runs entirely on-device with zero data collection.</string>
+    <string name="battery_exempt_title">Unrestricted Battery Active</string>
+    <string name="battery_exempt_desc">FocusGuard is whitelisted from Android battery optimization for reliable protection during long study sessions.</string>
+    <string name="battery_optimized_title">Battery Optimization Active</string>
+    <string name="battery_optimized_desc">Android or OEM battery savers may silently pause Accessibility Services in the background. Exempt FocusGuard to stay protected.</string>
+    <string name="btn_exempt_battery">Allow Unrestricted Battery</string>
 </resources>
