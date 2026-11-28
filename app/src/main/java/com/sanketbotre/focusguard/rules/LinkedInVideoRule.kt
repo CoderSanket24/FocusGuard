@@ -4,7 +4,7 @@ import com.sanketbotre.focusguard.reconnaissance.TargetAppSignatures
 
 /**
  * Detects LinkedIn's full-screen vertical immersive video feed while preserving
- * normal feed browsing and inline post video previews.
+ * normal SDUI feed browsing and inline post video previews.
  */
 object LinkedInVideoRule : AppRule {
 
@@ -12,10 +12,9 @@ object LinkedInVideoRule : AppRule {
     override val appName: String = "LinkedIn"
     override val prefKey: String = "block_linkedin"
     override val targetDescription: String =
-        "Blocks immersive full-screen vertical video feeds while preserving normal feed posts and messaging."
+        "Blocks LinkedIn's vertical short-form video feed while preserving normal feed posts and messaging."
 
     private const val MEDIA_VIEWER_PLAYER_ID = "com.linkedin.android:id/media_viewer_video_player"
-    private const val HOME_BOTTOM_NAV_ID = "com.linkedin.android:id/home_bottom_nav"
 
     override fun evaluate(inspector: UiInspector): RuleMatchResult {
         val videoId = inspector.findFirstPresentViewId(TargetAppSignatures.LinkedIn.VIDEO_PLAYER_VIEW_IDS)
@@ -30,7 +29,7 @@ object LinkedInVideoRule : AppRule {
         val feedId = inspector.findFirstPresentViewId(TargetAppSignatures.LinkedIn.FEED_GUARD_IDS)
         if (feedId != null &&
             videoId == MEDIA_VIEWER_PLAYER_ID &&
-            inspector.containsAnyViewId(listOf(HOME_BOTTOM_NAV_ID))
+            inspector.containsAnyViewId(TargetAppSignatures.LinkedIn.INLINE_NAV_BAR_IDS)
         ) {
             return RuleMatchResult(
                 isMatch = false,

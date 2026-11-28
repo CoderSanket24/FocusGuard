@@ -2,6 +2,8 @@ package com.sanketbotre.focusguard.engine
 
 import android.accessibilityservice.AccessibilityService
 import android.content.SharedPreferences
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
@@ -18,14 +20,37 @@ class FocusGuardService : AccessibilityService() {
     @Volatile
     private var dryRunMode: Boolean = false
 
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var pendingRecheckAction: Runnable? = null
+
     private val debouncer = Debouncer(
         cooldownMs = Debouncer.DEFAULT_COOLDOWN_MS,
         timeProvider = { SystemClock.elapsedRealtime() }
     )
 
+    private val diagnosticTreeLogger = DiagnosticTreeLogger(
+        timeProvider = { SystemClock.elapsedRealtime() },
+        logLine = { line -> Log.i(TAG, line) }
+    )
+
     private val blockingEngine = BlockingEngine(
         ruleRegistry = RuleRegistry,
         debouncer = debouncer
+    )
+
+    private val eventController = FocusEventController(
+        blockingEngine = blockingEngine,
+        debouncer = debouncer,
+        scheduleRecheck = { delayMs, action ->
+            pendingRecheckAction?.let { mainHandler.removeCallbacks(it) }
+            val runnable = Runnable { action() }
+            pendingRecheckAction = runnable
+            mainHandler.postDelayed(runnable, delayMs)
+        },
+        cancelRecheck = {
+            pendingRecheckAction?.let { mainHandler.removeCallbacks(it) }
+            pendingRecheckAction = null
+        }
     )
 
     // Keep strong reference: SharedPreferences uses WeakHashMap internally for listeners.
@@ -41,6 +66,7 @@ class FocusGuardService : AccessibilityService() {
         prefsManager.registerListener(prefChangeListener)
         isRunning = true
         debouncer.reset()
+        eventController.stop()
         syncPreferencesAndFilter()
         Log.i(
             TAG,
@@ -57,6 +83,9 @@ class FocusGuardService : AccessibilityService() {
         enabledPackages = packages
         dryRunMode = isDryRun
         activeMonitoredPackages = packages
+        if (packages.isEmpty()) {
+            eventController.stop()
+        }
 
         try {
             val updatedInfo = ServicePackageFilter.applyFilter(serviceInfo, packages)
@@ -74,43 +103,74 @@ class FocusGuardService : AccessibilityService() {
         if (event == null) return
 
         val pkgName = event.packageName?.toString() ?: return
+        val rootNode by lazy(LazyThreadSafetyMode.NONE) { safeGetRootNode() }
 
-        if (debouncer.isInCooldown()) {
-            Log.v(TAG, "[COOLDOWN] Skipping $pkgName (${debouncer.remainingCooldownMs()}ms left)")
-            return
+        if (dryRunMode && pkgName in enabledPackages && diagnosticTreeLogger.shouldLogNow()) {
+            diagnosticTreeLogger.logWindowTree(
+                rootNode = rootNode,
+                eventPackageName = pkgName,
+                eventClassName = event.className?.toString(),
+                eventTypeName = AccessibilityEvent.eventTypeToString(event.eventType)
+            )
         }
 
-        val rootNode = try {
-            rootInActiveWindow
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed to retrieve rootInActiveWindow", e)
-            null
-        }
-
-        val rootPkgName = try {
-            rootNode?.packageName?.toString()
-        } catch (_: Exception) {
-            null
-        }
-
-        val decision = blockingEngine.processEvent(
+        val decision = eventController.handleIncomingEvent(
             eventType = event.eventType,
             eventPackageName = pkgName,
+            rootPackageNameProvider = { safeGetPackageName(rootNode) },
+            inspectorProvider = { rootNode?.let { AccessibilityNodeUiInspector(it) } },
+            enabledPackages = enabledPackages,
+            isDryRun = dryRunMode,
+            onTriggerBack = ::safePerformBack,
+            recheckWindowCallback = ::performScheduledRecheck
+        )
+
+        logDecision(decision)
+    }
+
+    private fun performScheduledRecheck() {
+        if (!isRunning) return
+
+        val rootNode = safeGetRootNode()
+        val rootPkgName = safeGetPackageName(rootNode)
+
+        val decision = eventController.handleScheduledRecheck(
             rootPackageName = rootPkgName,
             inspectorProvider = { rootNode?.let { AccessibilityNodeUiInspector(it) } },
             enabledPackages = enabledPackages,
             isDryRun = dryRunMode,
-            onTriggerBack = {
-                try {
-                    performGlobalAction(GLOBAL_ACTION_BACK)
-                } catch (e: Exception) {
-                    Log.w(TAG, "performGlobalAction(GLOBAL_ACTION_BACK) threw exception", e)
-                    false
-                }
-            }
+            onTriggerBack = ::safePerformBack,
+            recheckWindowCallback = ::performScheduledRecheck
         )
 
+        if (decision is EngineDecision.Blocked || decision is EngineDecision.DryRunBlocked) {
+            Log.i(TAG, "[POST_COOLDOWN_RECHECK] Caught static/loading short-form screen")
+        }
         logDecision(decision)
+    }
+
+    private fun safeGetRootNode() = try {
+        rootInActiveWindow
+    } catch (e: Exception) {
+        Log.w(TAG, "Failed to retrieve rootInActiveWindow", e)
+        null
+    }
+
+    private fun safeGetPackageName(rootNode: android.view.accessibility.AccessibilityNodeInfo?): String? {
+        return try {
+            rootNode?.packageName?.toString()
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun safePerformBack(): Boolean {
+        return try {
+            performGlobalAction(GLOBAL_ACTION_BACK)
+        } catch (e: Exception) {
+            Log.w(TAG, "performGlobalAction(GLOBAL_ACTION_BACK) threw exception", e)
+            false
+        }
     }
 
     private fun logDecision(decision: EngineDecision) {
@@ -159,6 +219,8 @@ class FocusGuardService : AccessibilityService() {
         if (::prefsManager.isInitialized) {
             prefsManager.unregisterListener(prefChangeListener)
         }
+        eventController.stop()
+        diagnosticTreeLogger.reset()
         activeMonitoredPackages = emptySet()
         isRunning = false
         debouncer.reset()

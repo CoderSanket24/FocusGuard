@@ -94,6 +94,28 @@ class UiHierarchyAnalyzerTest {
     }
 
     @Test
+    fun `analyze detects live LinkedIn Video tab vertical ViewPager`() {
+        val xml = loadFixture("linkedin_video_tab.xml")
+        val nodes = UiHierarchyAnalyzer.parseDumpXml(xml)
+        assertTrue(nodes.isNotEmpty())
+
+        val result = UiHierarchyAnalyzer.analyze(nodes)
+        assertTrue("LinkedIn Video tab ViewPager must be detected", result.isTargetPlayer)
+        assertEquals(TargetAppSignatures.LinkedIn.PACKAGE_NAME, result.matchedPackage)
+        assertTrue(result.matchedPlayerId in TargetAppSignatures.LinkedIn.VIDEO_PLAYER_VIEW_IDS)
+    }
+
+    @Test
+    fun `analyze ignores live LinkedIn SDUI Home feed`() {
+        val xml = loadFixture("linkedin_sdui_home_feed.xml")
+        val nodes = UiHierarchyAnalyzer.parseDumpXml(xml)
+        assertTrue(nodes.isNotEmpty())
+
+        val result = UiHierarchyAnalyzer.analyze(nodes)
+        assertFalse("LinkedIn SDUI Home feed must NOT trigger automated exit", result.isTargetPlayer)
+    }
+
+    @Test
     fun `analyze handles empty or blank dump gracefully`() {
         val emptyNodes = UiHierarchyAnalyzer.parseDumpXml("")
         val result = UiHierarchyAnalyzer.analyze(emptyNodes)

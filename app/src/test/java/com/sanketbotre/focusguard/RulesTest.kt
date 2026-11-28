@@ -95,7 +95,18 @@ class RulesTest {
     }
 
     @Test
-    fun `LinkedInVideoRule matches immersive full-screen player IDs`() {
+    fun `LinkedInVideoRule matches immersive full-screen player IDs including vertical view pager`() {
+        val pagerInspector = FakeUiInspector(
+            viewIds = setOf(
+                "com.linkedin.android:id/media_viewer_vertical_view_pager",
+                "com.linkedin.android:id/home_bottom_bar",
+                "com.linkedin.android:id/tab_video"
+            )
+        )
+        val pagerResult = LinkedInVideoRule.evaluate(pagerInspector)
+        assertTrue(pagerResult.isMatch)
+        assertEquals("com.linkedin.android:id/media_viewer_vertical_view_pager", pagerResult.matchedViewId)
+
         val inspector = FakeUiInspector(
             viewIds = setOf("com.linkedin.android:id/immersive_video_container")
         )
@@ -106,7 +117,16 @@ class RulesTest {
     }
 
     @Test
-    fun `LinkedInVideoRule ignores inline feed video preview when bottom nav and feed item exist`() {
+    fun `LinkedInVideoRule ignores SDUI home feed and inline feed video previews`() {
+        val sduiFeedInspector = FakeUiInspector(
+            viewIds = setOf(
+                "com.linkedin.android:id/sdui_compose_view",
+                "sdui:lazyColumn",
+                "com.linkedin.android:id/home_nav_item_fragment_container"
+            )
+        )
+        assertFalse(LinkedInVideoRule.evaluate(sduiFeedInspector).isMatch)
+
         val inspector = FakeUiInspector(
             viewIds = setOf(
                 "com.linkedin.android:id/media_viewer_video_player",

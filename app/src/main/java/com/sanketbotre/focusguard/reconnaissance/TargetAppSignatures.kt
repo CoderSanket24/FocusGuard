@@ -46,21 +46,32 @@ object TargetAppSignatures {
 
         /**
          * Resource IDs found in LinkedIn's immersive full-screen vertical video feed.
+         * Includes live-verified ViewPager & overlay IDs from com.linkedin.android.
          */
         val VIDEO_PLAYER_VIEW_IDS = setOf(
-            "com.linkedin.android:id/media_viewer_video_player",
+            "com.linkedin.android:id/media_viewer_vertical_view_pager",
+            "com.linkedin.android:id/media_viewer_social_actions",
             "com.linkedin.android:id/immersive_video_container",
             "com.linkedin.android:id/video_feed_recycler",
-            "com.linkedin.android:id/full_screen_video_player"
+            "com.linkedin.android:id/full_screen_video_player",
+            "com.linkedin.android:id/media_viewer_video_player"
         )
 
         /**
-         * Standard feed post container IDs (must not be treated as standalone immersive video).
+         * Standard feed post container IDs (must not be treated as standalone immersive video
+         * when an inline preview shares the main feed screen).
          */
         val FEED_GUARD_IDS = setOf(
+            "com.linkedin.android:id/sdui_compose_view",
+            "sdui:lazyColumn",
             "com.linkedin.android:id/feed_item_v2",
             "com.linkedin.android:id/home_bottom_nav",
             "com.linkedin.android:id/feed_recycler_view"
+        )
+
+        val INLINE_NAV_BAR_IDS = setOf(
+            "com.linkedin.android:id/home_bottom_nav",
+            "com.linkedin.android:id/home_bottom_bar"
         )
     }
 }

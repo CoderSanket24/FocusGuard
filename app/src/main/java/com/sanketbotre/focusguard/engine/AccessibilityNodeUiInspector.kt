@@ -75,7 +75,7 @@ class AccessibilityNodeUiInspector(
     }
 
     companion object {
-        private const val MAX_NODES_VISITED = 150
-        private const val MAX_DEPTH = 15
+        private const val MAX_NODES_VISITED = 300
+        private const val MAX_DEPTH = 40
     }
 }

@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy rotation="0">
+  <node index="0" text="" resource-id="com.linkedin.android:id/home_drawer_layout" class="androidx.drawerlayout.widget.DrawerLayout" package="com.linkedin.android" content-desc="">
+    <node index="0" text="" resource-id="com.linkedin.android:id/main_content" class="android.widget.ScrollView" package="com.linkedin.android" content-desc="" scrollable="true">
+      <node index="1" text="" resource-id="com.linkedin.android:id/home_nav_item_fragment_container" class="android.widget.FrameLayout" package="com.linkedin.android" content-desc="">
+        <node index="0" text="" resource-id="com.linkedin.android:id/sdui_compose_view" class="androidx.compose.ui.platform.ComposeView" package="com.linkedin.android" content-desc="">
+          <node index="0" text="" resource-id="sdui:lazyColumn" class="android.view.View" package="com.linkedin.android" content-desc="" scrollable="true">
+            <node index="0" text="" resource-id="" class="android.widget.Button" package="com.linkedin.android" content-desc="View image" />
+            <node index="1" text="" resource-id="" class="android.view.View" package="com.linkedin.android" content-desc="Comment" />
+          </node>
+        </node>
+      </node>
+    </node>
+  </node>
+</hierarchy>
