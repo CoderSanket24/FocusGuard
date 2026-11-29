@@ -4,10 +4,12 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.sanketbotre.focusguard.rules.AppRule
 import com.sanketbotre.focusguard.rules.RuleRegistry
+import java.time.LocalDate
+import java.time.LocalTime
 
 /**
  * Thin, thread-safe wrapper around [SharedPreferences] that persists per-app toggle states,
- * diagnostic flags, and future FocusGuard configuration.
+ * diagnostic flags, Quick Settings pause state, study-hour schedules, and daily block stats.
  */
 class PrefsManager(
     private val prefs: SharedPreferences,
@@ -49,6 +51,85 @@ class PrefsManager(
         prefs.edit().putBoolean(KEY_DRY_RUN_MODE, enabled).apply()
     }
 
+    fun isProtectionPaused(): Boolean {
+        return prefs.getBoolean(KEY_PROTECTION_PAUSED, false)
+    }
+
+    fun setProtectionPaused(paused: Boolean) {
+        prefs.edit().putBoolean(KEY_PROTECTION_PAUSED, paused).apply()
+    }
+
+    fun getStudySchedule(): StudySchedule {
+        val enabled = prefs.getBoolean(KEY_SCHEDULE_ENABLED, false)
+        val startMinutes = prefs.getInt(
+            KEY_SCHEDULE_START_MINUTES,
+            StudySchedule.DEFAULT_START_HOUR * 60 + StudySchedule.DEFAULT_START_MINUTE
+        )
+        val endMinutes = prefs.getInt(
+            KEY_SCHEDULE_END_MINUTES,
+            StudySchedule.DEFAULT_END_HOUR * 60 + StudySchedule.DEFAULT_END_MINUTE
+        )
+        val defaultSchedule = StudySchedule()
+        return StudySchedule(
+            enabled = enabled,
+            startTime = StudySchedule.fromMinutesOfDay(startMinutes, defaultSchedule.startTime),
+            endTime = StudySchedule.fromMinutesOfDay(endMinutes, defaultSchedule.endTime)
+        )
+    }
+
+    fun setScheduleEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_SCHEDULE_ENABLED, enabled).apply()
+    }
+
+    fun setScheduleTimes(startTime: LocalTime, endTime: LocalTime) {
+        prefs.edit()
+            .putInt(KEY_SCHEDULE_START_MINUTES, StudySchedule.toMinutesOfDay(startTime))
+            .putInt(KEY_SCHEDULE_END_MINUTES, StudySchedule.toMinutesOfDay(endTime))
+            .apply()
+    }
+
+    @Synchronized
+    fun getDailyBlocksCount(today: LocalDate = LocalDate.now()): Int {
+        val storedDate = prefs.getString(KEY_DAILY_BLOCKS_DATE, null)
+        return if (storedDate == today.toString()) {
+            prefs.getInt(KEY_DAILY_BLOCKS_COUNT, 0).coerceAtLeast(0)
+        } else {
+            0
+        }
+    }
+
+    @Synchronized
+    fun getTotalBlocksCount(): Int {
+        return prefs.getInt(KEY_TOTAL_BLOCKS_COUNT, 0).coerceAtLeast(0)
+    }
+
+    /**
+     * Atomically increments both today's block counter (rolling over cleanly at midnight)
+     * and the all-time block counter. Returns the updated daily count.
+     */
+    @Synchronized
+    fun recordBlockPrevented(today: LocalDate = LocalDate.now()): Int {
+        val todayIso = today.toString()
+        val currentDaily = getDailyBlocksCount(today)
+        val newDaily = currentDaily + 1
+        val newTotal = getTotalBlocksCount() + 1
+
+        prefs.edit()
+            .putString(KEY_DAILY_BLOCKS_DATE, todayIso)
+            .putInt(KEY_DAILY_BLOCKS_COUNT, newDaily)
+            .putInt(KEY_TOTAL_BLOCKS_COUNT, newTotal)
+            .apply()
+        return newDaily
+    }
+
+    @Synchronized
+    fun resetDailyBlocksCount(today: LocalDate = LocalDate.now()) {
+        prefs.edit()
+            .putString(KEY_DAILY_BLOCKS_DATE, today.toString())
+            .putInt(KEY_DAILY_BLOCKS_COUNT, 0)
+            .apply()
+    }
+
     fun registerListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
         prefs.registerOnSharedPreferenceChangeListener(listener)
     }
@@ -60,6 +141,13 @@ class PrefsManager(
     companion object {
         const val PREFS_NAME = "focusguard_prefs"
         const val KEY_DRY_RUN_MODE = "dry_run_mode"
+        const val KEY_PROTECTION_PAUSED = "protection_paused"
+        const val KEY_SCHEDULE_ENABLED = "schedule_enabled"
+        const val KEY_SCHEDULE_START_MINUTES = "schedule_start_minutes"
+        const val KEY_SCHEDULE_END_MINUTES = "schedule_end_minutes"
+        const val KEY_DAILY_BLOCKS_COUNT = "daily_blocks_count"
+        const val KEY_DAILY_BLOCKS_DATE = "daily_blocks_date"
+        const val KEY_TOTAL_BLOCKS_COUNT = "total_blocks_count"
         const val DEFAULT_RULE_ENABLED = true
 
         @Volatile

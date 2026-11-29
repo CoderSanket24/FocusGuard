@@ -197,4 +197,40 @@ class FocusEventControllerTest {
         assertEquals(1 + FocusEventController.MAX_CONSECUTIVE_AUTO_RECHECKS, backPressCount)
         assertFalse(scheduledAction != null)
     }
+
+    @Test
+    fun `skips root IPC and scheduling when paused or outside study hours`() {
+        val debouncer = Debouncer(cooldownMs = 750L, timeProvider = { 5_000L })
+        val engine = BlockingEngine(debouncer = debouncer)
+        var scheduled = false
+        var rootLookups = 0
+
+        val controller = FocusEventController(
+            blockingEngine = engine,
+            debouncer = debouncer,
+            scheduleRecheck = { _, _ -> scheduled = true },
+            cancelRecheck = { scheduled = false }
+        )
+
+        val ytShorts = loadInspector("youtube_shorts_player.xml")
+        val outsideDecision = controller.handleIncomingEvent(
+            eventType = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
+            eventPackageName = TargetAppSignatures.YouTube.PACKAGE_NAME,
+            rootPackageNameProvider = {
+                rootLookups++
+                TargetAppSignatures.YouTube.PACKAGE_NAME
+            },
+            inspectorProvider = { ytShorts },
+            enabledPackages = setOf(TargetAppSignatures.YouTube.PACKAGE_NAME),
+            isDryRun = false,
+            isProtectionPaused = false,
+            isWithinStudySchedule = false,
+            onTriggerBack = { true },
+            recheckWindowCallback = {}
+        )
+
+        assertTrue(outsideDecision is EngineDecision.Ignored)
+        assertEquals(0, rootLookups)
+        assertFalse(scheduled)
+    }
 }

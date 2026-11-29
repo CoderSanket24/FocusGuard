@@ -9,6 +9,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
+import java.time.LocalTime
 
 class PrefsManagerTest {
 
@@ -131,5 +133,56 @@ class PrefsManagerTest {
         prefsManager.unregisterListener(listener)
         prefsManager.setDryRunMode(false)
         assertEquals(2, changedKeys.size)
+    }
+
+    @Test
+    fun `persists protection pause state and study schedule configuration`() {
+        val prefsManager = PrefsManager(FakeSharedPreferences())
+
+        assertFalse(prefsManager.isProtectionPaused())
+        prefsManager.setProtectionPaused(true)
+        assertTrue(prefsManager.isProtectionPaused())
+
+        val defaultSchedule = prefsManager.getStudySchedule()
+        assertFalse(defaultSchedule.enabled)
+        assertEquals(LocalTime.of(9, 0), defaultSchedule.startTime)
+        assertEquals(LocalTime.of(17, 0), defaultSchedule.endTime)
+
+        prefsManager.setScheduleEnabled(true)
+        prefsManager.setScheduleTimes(LocalTime.of(22, 15), LocalTime.of(6, 30))
+
+        val updated = prefsManager.getStudySchedule()
+        assertTrue(updated.enabled)
+        assertEquals(LocalTime.of(22, 15), updated.startTime)
+        assertEquals(LocalTime.of(6, 30), updated.endTime)
+    }
+
+    @Test
+    fun `daily block counter rolls over at midnight while preserving all-time total`() {
+        val prefsManager = PrefsManager(FakeSharedPreferences())
+        val day1 = LocalDate.of(2026, 11, 29)
+        val day2 = LocalDate.of(2026, 11, 30)
+
+        assertEquals(0, prefsManager.getDailyBlocksCount(day1))
+        assertEquals(0, prefsManager.getTotalBlocksCount())
+
+        assertEquals(1, prefsManager.recordBlockPrevented(day1))
+        assertEquals(2, prefsManager.recordBlockPrevented(day1))
+        assertEquals(2, prefsManager.getDailyBlocksCount(day1))
+        assertEquals(2, prefsManager.getTotalBlocksCount())
+
+        // Next calendar day rolls daily counter to 0 while total stays 2
+        assertEquals(0, prefsManager.getDailyBlocksCount(day2))
+        assertEquals(2, prefsManager.getTotalBlocksCount())
+
+        // Recording on day2 starts daily at 1 and total becomes 3
+        assertEquals(1, prefsManager.recordBlockPrevented(day2))
+        assertEquals(1, prefsManager.getDailyBlocksCount(day2))
+        assertEquals(3, prefsManager.getTotalBlocksCount())
+
+        // Resetting daily count keeps total intact
+        prefsManager.resetDailyBlocksCount(day2)
+        assertEquals(0, prefsManager.getDailyBlocksCount(day2))
+        assertEquals(3, prefsManager.getTotalBlocksCount())
     }
 }

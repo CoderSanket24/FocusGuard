@@ -34,8 +34,18 @@ class BlockingEngine(
         inspectorProvider: () -> UiInspector?,
         enabledPackages: Set<String> = ruleRegistry.getSupportedPackages(),
         isDryRun: Boolean = false,
+        isProtectionPaused: Boolean = false,
+        isWithinStudySchedule: Boolean = true,
         onTriggerBack: () -> Boolean
     ): EngineDecision {
+        if (isProtectionPaused) {
+            return EngineDecision.Ignored("Protection paused by user")
+        }
+
+        if (!isWithinStudySchedule) {
+            return EngineDecision.Ignored("Outside scheduled study hours")
+        }
+
         if (!isRelevantEventType(eventType)) {
             return EngineDecision.Ignored("Unsupported event type: $eventType")
         }

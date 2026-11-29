@@ -16,4 +16,8 @@
     <string name="battery_optimized_title">Battery Optimization Active</string>
     <string name="battery_optimized_desc">Android or OEM battery savers may silently pause Accessibility Services in the background. Exempt FocusGuard to stay protected.</string>
     <string name="btn_exempt_battery">Allow Unrestricted Battery</string>
+    <string name="tile_label">FocusGuard</string>
+    <string name="stats_title">Blocks Prevented</string>
+    <string name="schedule_title">Study-Hour Schedule</string>
+    <string name="schedule_subtitle">Only block short-form feeds during scheduled focus hours</string>
 </resources>

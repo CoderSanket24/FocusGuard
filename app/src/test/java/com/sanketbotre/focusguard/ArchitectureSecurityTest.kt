@@ -50,6 +50,25 @@ class ArchitectureSecurityTest {
     }
 
     @Test
+    fun `manifest binds FocusGuardTileService with BIND_QUICK_SETTINGS_TILE`() {
+        val manifestFile = File("src/main/AndroidManifest.xml")
+        val content = manifestFile.readText()
+
+        assertTrue(
+            "FocusGuardTileService must be declared in AndroidManifest.xml",
+            content.contains(".tile.FocusGuardTileService")
+        )
+        assertTrue(
+            "Quick Settings tile must require BIND_QUICK_SETTINGS_TILE",
+            content.contains("android.permission.BIND_QUICK_SETTINGS_TILE")
+        )
+        assertTrue(
+            "Quick Settings tile must expose QS_TILE action",
+            content.contains("android.service.quicksettings.action.QS_TILE")
+        )
+    }
+
+    @Test
     fun `accessibility config xml has correct event types and window content retrieval`() {
         val configFile = File("src/main/res/xml/accessibility_service_config.xml")
         assertTrue("accessibility_service_config.xml must exist", configFile.exists())

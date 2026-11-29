@@ -8,7 +8,11 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import com.sanketbotre.focusguard.data.PrefsManager
+import com.sanketbotre.focusguard.data.StudySchedule
 import com.sanketbotre.focusguard.rules.RuleRegistry
+import com.sanketbotre.focusguard.tile.FocusGuardTileService
+import java.time.LocalDate
+import java.time.LocalTime
 
 class FocusGuardService : AccessibilityService() {
 
@@ -19,6 +23,12 @@ class FocusGuardService : AccessibilityService() {
 
     @Volatile
     private var dryRunMode: Boolean = false
+
+    @Volatile
+    private var protectionPaused: Boolean = false
+
+    @Volatile
+    private var studySchedule: StudySchedule = StudySchedule()
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var pendingRecheckAction: Runnable? = null
@@ -55,7 +65,13 @@ class FocusGuardService : AccessibilityService() {
 
     // Keep strong reference: SharedPreferences uses WeakHashMap internally for listeners.
     private val prefChangeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        Log.d(TAG, "Preference changed ($key); updating dynamic package filter.")
+        if (key == PrefsManager.KEY_DAILY_BLOCKS_COUNT ||
+            key == PrefsManager.KEY_DAILY_BLOCKS_DATE ||
+            key == PrefsManager.KEY_TOTAL_BLOCKS_COUNT
+        ) {
+            return@OnSharedPreferenceChangeListener
+        }
+        Log.d(TAG, "Preference changed ($key); updating dynamic filter and V2 state.")
         syncPreferencesAndFilter()
     }
 
@@ -68,6 +84,7 @@ class FocusGuardService : AccessibilityService() {
         debouncer.reset()
         eventController.stop()
         syncPreferencesAndFilter()
+        FocusGuardTileService.requestTileUpdate(this)
         Log.i(
             TAG,
             "FocusGuard Accessibility Service connected. Loaded ${RuleRegistry.allRules.size} rules."
@@ -77,11 +94,15 @@ class FocusGuardService : AccessibilityService() {
     private fun syncPreferencesAndFilter() {
         if (!isRunning || !::prefsManager.isInitialized) return
 
-        val packages = prefsManager.getEnabledPackages()
+        val isPaused = prefsManager.isProtectionPaused()
+        val packages = if (isPaused) emptySet() else prefsManager.getEnabledPackages()
         val isDryRun = prefsManager.isDryRunMode()
+        val schedule = prefsManager.getStudySchedule()
 
+        protectionPaused = isPaused
         enabledPackages = packages
         dryRunMode = isDryRun
+        studySchedule = schedule
         activeMonitoredPackages = packages
         if (packages.isEmpty()) {
             eventController.stop()
@@ -92,20 +113,28 @@ class FocusGuardService : AccessibilityService() {
             serviceInfo = updatedInfo
             Log.i(
                 TAG,
-                "Dynamic filter applied -> packageNames=${updatedInfo.packageNames?.joinToString()}, dryRun=$isDryRun"
+                "Dynamic filter applied -> packageNames=${updatedInfo.packageNames?.joinToString()}, paused=$isPaused, scheduleEnabled=${schedule.enabled}, dryRun=$isDryRun"
             )
         } catch (e: Exception) {
             Log.e(TAG, "Failed to update AccessibilityServiceInfo packageNames", e)
         }
+
+        FocusGuardTileService.requestTileUpdate(this)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
 
         val pkgName = event.packageName?.toString() ?: return
+        val withinSchedule = studySchedule.isBlockingAllowed(LocalTime.now())
         val rootNode by lazy(LazyThreadSafetyMode.NONE) { safeGetRootNode() }
 
-        if (dryRunMode && pkgName in enabledPackages && diagnosticTreeLogger.shouldLogNow()) {
+        if (dryRunMode &&
+            !protectionPaused &&
+            withinSchedule &&
+            pkgName in enabledPackages &&
+            diagnosticTreeLogger.shouldLogNow()
+        ) {
             diagnosticTreeLogger.logWindowTree(
                 rootNode = rootNode,
                 eventPackageName = pkgName,
@@ -121,16 +150,20 @@ class FocusGuardService : AccessibilityService() {
             inspectorProvider = { rootNode?.let { AccessibilityNodeUiInspector(it) } },
             enabledPackages = enabledPackages,
             isDryRun = dryRunMode,
+            isProtectionPaused = protectionPaused,
+            isWithinStudySchedule = withinSchedule,
             onTriggerBack = ::safePerformBack,
             recheckWindowCallback = ::performScheduledRecheck
         )
 
+        recordStatsIfBlocked(decision)
         logDecision(decision)
     }
 
     private fun performScheduledRecheck() {
         if (!isRunning) return
 
+        val withinSchedule = studySchedule.isBlockingAllowed(LocalTime.now())
         val rootNode = safeGetRootNode()
         val rootPkgName = safeGetPackageName(rootNode)
 
@@ -139,6 +172,8 @@ class FocusGuardService : AccessibilityService() {
             inspectorProvider = { rootNode?.let { AccessibilityNodeUiInspector(it) } },
             enabledPackages = enabledPackages,
             isDryRun = dryRunMode,
+            isProtectionPaused = protectionPaused,
+            isWithinStudySchedule = withinSchedule,
             onTriggerBack = ::safePerformBack,
             recheckWindowCallback = ::performScheduledRecheck
         )
@@ -146,7 +181,15 @@ class FocusGuardService : AccessibilityService() {
         if (decision is EngineDecision.Blocked || decision is EngineDecision.DryRunBlocked) {
             Log.i(TAG, "[POST_COOLDOWN_RECHECK] Caught static/loading short-form screen")
         }
+        recordStatsIfBlocked(decision)
         logDecision(decision)
+    }
+
+    private fun recordStatsIfBlocked(decision: EngineDecision) {
+        if (decision is EngineDecision.Blocked && decision.backActionSucceeded && ::prefsManager.isInitialized) {
+            val dailyCount = prefsManager.recordBlockPrevented(LocalDate.now())
+            Log.i(TAG, "[STATS] Daily blocks prevented today: $dailyCount")
+        }
     }
 
     private fun safeGetRootNode() = try {
@@ -224,6 +267,7 @@ class FocusGuardService : AccessibilityService() {
         activeMonitoredPackages = emptySet()
         isRunning = false
         debouncer.reset()
+        FocusGuardTileService.requestTileUpdate(this)
         Log.i(TAG, "FocusGuard Accessibility Service destroyed.")
     }
 

@@ -25,6 +25,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -39,15 +40,20 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.sanketbotre.focusguard.data.PrefsManager
 import com.sanketbotre.focusguard.rules.RuleRegistry
+import com.sanketbotre.focusguard.tile.FocusGuardTileService
 import com.sanketbotre.focusguard.ui.components.AppTogglesCard
 import com.sanketbotre.focusguard.ui.components.BatteryOptimizationCard
 import com.sanketbotre.focusguard.ui.components.PrivacyGuaranteeCard
 import com.sanketbotre.focusguard.ui.components.RestrictedSettingsCard
+import com.sanketbotre.focusguard.ui.components.StatsCard
 import com.sanketbotre.focusguard.ui.components.StatusBanner
+import com.sanketbotre.focusguard.ui.components.StudyScheduleCard
 import com.sanketbotre.focusguard.ui.components.WiringStatusCard
 import com.sanketbotre.focusguard.ui.theme.FocusGuardTheme
 import com.sanketbotre.focusguard.util.AccessibilityUtils
 import com.sanketbotre.focusguard.util.BatteryOptimizationUtils
+import java.time.LocalDate
+import java.time.LocalTime
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -80,20 +86,52 @@ fun FocusGuardApp() {
     var isDryRun by remember {
         mutableStateOf(prefsManager.isDryRunMode())
     }
+    var isProtectionPaused by remember {
+        mutableStateOf(prefsManager.isProtectionPaused())
+    }
+    var studySchedule by remember {
+        mutableStateOf(prefsManager.getStudySchedule())
+    }
+    var dailyBlocksCount by remember {
+        mutableIntStateOf(prefsManager.getDailyBlocksCount(LocalDate.now()))
+    }
+    var totalBlocksCount by remember {
+        mutableIntStateOf(prefsManager.getTotalBlocksCount())
+    }
+    var isWithinSchedule by remember {
+        mutableStateOf(studySchedule.isBlockingAllowed(LocalTime.now()))
+    }
 
-    // Automatically re-query service, battery exemption, and preference status on resume
+    fun syncUiState() {
+        isServiceActive = AccessibilityUtils.isServiceEnabled(context)
+        isBatteryExempt = BatteryOptimizationUtils.isIgnoringBatteryOptimizations(context)
+        ruleStates = prefsManager.getAllRuleStates()
+        isDryRun = prefsManager.isDryRunMode()
+        isProtectionPaused = prefsManager.isProtectionPaused()
+        val loadedSchedule = prefsManager.getStudySchedule()
+        studySchedule = loadedSchedule
+        isWithinSchedule = loadedSchedule.isBlockingAllowed(LocalTime.now())
+        dailyBlocksCount = prefsManager.getDailyBlocksCount(LocalDate.now())
+        totalBlocksCount = prefsManager.getTotalBlocksCount()
+    }
+
+    // Automatically re-query service, battery exemption, schedule, stats, and prefs on resume
     DisposableEffect(lifecycleOwner, prefsManager) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                isServiceActive = AccessibilityUtils.isServiceEnabled(context)
-                isBatteryExempt = BatteryOptimizationUtils.isIgnoringBatteryOptimizations(context)
-                ruleStates = prefsManager.getAllRuleStates()
-                isDryRun = prefsManager.isDryRunMode()
+                syncUiState()
+                FocusGuardTileService.requestTileUpdate(context)
             }
         }
         val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
             ruleStates = prefsManager.getAllRuleStates()
             isDryRun = prefsManager.isDryRunMode()
+            isProtectionPaused = prefsManager.isProtectionPaused()
+            val updatedSchedule = prefsManager.getStudySchedule()
+            studySchedule = updatedSchedule
+            isWithinSchedule = updatedSchedule.isBlockingAllowed(LocalTime.now())
+            dailyBlocksCount = prefsManager.getDailyBlocksCount(LocalDate.now())
+            totalBlocksCount = prefsManager.getTotalBlocksCount()
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         prefsManager.registerListener(prefListener)
@@ -138,14 +176,22 @@ fun FocusGuardApp() {
         ) {
             Spacer(modifier = Modifier.height(4.dp))
 
-            // Main Service Status Banner
+            // Main Service Status Banner (with Pause/Resume control synced with QS Tile)
             StatusBanner(
-                isActive = isServiceActive,
+                isServiceEnabled = isServiceActive,
+                isProtectionPaused = isProtectionPaused,
+                isWithinSchedule = isWithinSchedule,
                 onEnableServiceClick = {
                     BatteryOptimizationUtils.safeStartActivity(
                         context,
                         AccessibilityUtils.getAccessibilitySettingsIntent()
                     )
+                },
+                onTogglePauseClick = {
+                    val nextPaused = !isProtectionPaused
+                    prefsManager.setProtectionPaused(nextPaused)
+                    isProtectionPaused = nextPaused
+                    FocusGuardTileService.requestTileUpdate(context)
                 }
             )
 
@@ -165,14 +211,45 @@ fun FocusGuardApp() {
                 )
             }
 
+            // Daily & All-Time Blocks Prevented Stats
+            StatsCard(
+                dailyBlocksCount = dailyBlocksCount,
+                totalBlocksCount = totalBlocksCount,
+                onResetDailyClick = {
+                    prefsManager.resetDailyBlocksCount(LocalDate.now())
+                    dailyBlocksCount = 0
+                }
+            )
+
+            // Study-Hour Schedule Card
+            StudyScheduleCard(
+                schedule = studySchedule,
+                isWithinSchedule = isWithinSchedule,
+                onScheduleEnabledChange = { enabled ->
+                    prefsManager.setScheduleEnabled(enabled)
+                    val updated = prefsManager.getStudySchedule()
+                    studySchedule = updated
+                    isWithinSchedule = updated.isBlockingAllowed(LocalTime.now())
+                    FocusGuardTileService.requestTileUpdate(context)
+                },
+                onTimesChanged = { start, end ->
+                    prefsManager.setScheduleTimes(start, end)
+                    val updated = prefsManager.getStudySchedule()
+                    studySchedule = updated
+                    isWithinSchedule = updated.isBlockingAllowed(LocalTime.now())
+                    FocusGuardTileService.requestTileUpdate(context)
+                }
+            )
+
             // Per-App Toggles Section
             AppTogglesCard(
                 rules = RuleRegistry.allRules,
                 ruleStates = ruleStates,
-                isServiceActive = isServiceActive,
+                isServiceActive = isServiceActive && !isProtectionPaused,
                 onRuleToggle = { rule, enabled ->
                     prefsManager.setRuleEnabled(rule, enabled)
                     ruleStates = prefsManager.getAllRuleStates()
+                    FocusGuardTileService.requestTileUpdate(context)
                 }
             )
 
@@ -191,7 +268,7 @@ fun FocusGuardApp() {
             WiringStatusCard(
                 isActive = isServiceActive,
                 isBatteryExempt = isBatteryExempt,
-                enabledPackageCount = enabledCount,
+                enabledPackageCount = if (isProtectionPaused) 0 else enabledCount,
                 isDryRun = isDryRun,
                 onDryRunToggle = { enabled ->
                     prefsManager.setDryRunMode(enabled)

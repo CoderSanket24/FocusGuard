@@ -267,4 +267,49 @@ class BlockingEngineTest {
         assertFalse((decision as EngineDecision.Blocked).backActionSucceeded)
         assertTrue(debouncer.isInCooldown())
     }
+
+    @Test
+    fun `ignores events when protection is paused or outside scheduled study hours`() {
+        val debouncer = Debouncer(cooldownMs = 750L, timeProvider = { 5_000L })
+        val engine = BlockingEngine(debouncer = debouncer)
+        val ytShorts = loadInspector("youtube_shorts_player.xml")
+        var inspectorCalls = 0
+        var backCalls = 0
+
+        val pausedDecision = engine.processEvent(
+            eventType = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
+            eventPackageName = TargetAppSignatures.YouTube.PACKAGE_NAME,
+            rootPackageName = TargetAppSignatures.YouTube.PACKAGE_NAME,
+            inspectorProvider = {
+                inspectorCalls++
+                ytShorts
+            },
+            isProtectionPaused = true,
+            isWithinStudySchedule = true,
+            onTriggerBack = {
+                backCalls++
+                true
+            }
+        )
+        assertTrue(pausedDecision is EngineDecision.Ignored)
+
+        val outsideScheduleDecision = engine.processEvent(
+            eventType = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
+            eventPackageName = TargetAppSignatures.YouTube.PACKAGE_NAME,
+            rootPackageName = TargetAppSignatures.YouTube.PACKAGE_NAME,
+            inspectorProvider = {
+                inspectorCalls++
+                ytShorts
+            },
+            isProtectionPaused = false,
+            isWithinStudySchedule = false,
+            onTriggerBack = {
+                backCalls++
+                true
+            }
+        )
+        assertTrue(outsideScheduleDecision is EngineDecision.Ignored)
+        assertEquals(0, inspectorCalls)
+        assertEquals(0, backCalls)
+    }
 }

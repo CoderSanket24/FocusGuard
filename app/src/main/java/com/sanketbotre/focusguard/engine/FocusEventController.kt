@@ -27,11 +27,21 @@ class FocusEventController(
         inspectorProvider: () -> UiInspector?,
         enabledPackages: Set<String>,
         isDryRun: Boolean,
+        isProtectionPaused: Boolean = false,
+        isWithinStudySchedule: Boolean = true,
         onTriggerBack: () -> Boolean,
         recheckWindowCallback: () -> Unit
     ): EngineDecision {
         // Any real incoming event resets the auto-recheck loop cap.
         consecutiveAutoRechecks = 0
+
+        if (isProtectionPaused) {
+            return EngineDecision.Ignored("Protection paused by user")
+        }
+
+        if (!isWithinStudySchedule) {
+            return EngineDecision.Ignored("Outside scheduled study hours")
+        }
 
         if (debouncer.isInCooldown()) {
             val remaining = debouncer.remainingCooldownMs()
@@ -48,6 +58,8 @@ class FocusEventController(
             inspectorProvider = inspectorProvider,
             enabledPackages = enabledPackages,
             isDryRun = isDryRun,
+            isProtectionPaused = isProtectionPaused,
+            isWithinStudySchedule = isWithinStudySchedule,
             onTriggerBack = onTriggerBack
         )
 
@@ -74,9 +86,21 @@ class FocusEventController(
         inspectorProvider: () -> UiInspector?,
         enabledPackages: Set<String>,
         isDryRun: Boolean,
+        isProtectionPaused: Boolean = false,
+        isWithinStudySchedule: Boolean = true,
         onTriggerBack: () -> Boolean,
         recheckWindowCallback: () -> Unit
     ): EngineDecision {
+        if (isProtectionPaused) {
+            consecutiveAutoRechecks = 0
+            return EngineDecision.Ignored("Protection paused by user")
+        }
+
+        if (!isWithinStudySchedule) {
+            consecutiveAutoRechecks = 0
+            return EngineDecision.Ignored("Outside scheduled study hours")
+        }
+
         if (consecutiveAutoRechecks >= MAX_CONSECUTIVE_AUTO_RECHECKS) {
             return EngineDecision.Ignored("Auto-recheck limit reached")
         }
@@ -89,6 +113,8 @@ class FocusEventController(
             inspectorProvider = inspectorProvider,
             enabledPackages = enabledPackages,
             isDryRun = isDryRun,
+            isProtectionPaused = isProtectionPaused,
+            isWithinStudySchedule = isWithinStudySchedule,
             onTriggerBack = onTriggerBack
         )
 

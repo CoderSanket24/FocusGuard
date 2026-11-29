@@ -38,20 +38,58 @@ import com.sanketbotre.focusguard.rules.RuleRegistry
 
 @Composable
 fun StatusBanner(
-    isActive: Boolean,
+    isServiceEnabled: Boolean,
+    isProtectionPaused: Boolean,
+    isWithinSchedule: Boolean,
     onEnableServiceClick: () -> Unit,
+    onTogglePauseClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val containerColor = if (isActive) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        MaterialTheme.colorScheme.errorContainer
+    val isActivelyBlocking = isServiceEnabled && !isProtectionPaused && isWithinSchedule
+
+    val containerColor = when {
+        !isServiceEnabled -> MaterialTheme.colorScheme.errorContainer
+        isActivelyBlocking -> MaterialTheme.colorScheme.primaryContainer
+        else -> MaterialTheme.colorScheme.secondaryContainer
     }
 
-    val contentColor = if (isActive) {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    } else {
-        MaterialTheme.colorScheme.onErrorContainer
+    val contentColor = when {
+        !isServiceEnabled -> MaterialTheme.colorScheme.onErrorContainer
+        isActivelyBlocking -> MaterialTheme.colorScheme.onPrimaryContainer
+        else -> MaterialTheme.colorScheme.onSecondaryContainer
+    }
+
+    val iconBgColor = when {
+        !isServiceEnabled -> MaterialTheme.colorScheme.error
+        isActivelyBlocking -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.secondary
+    }
+
+    val iconTint = when {
+        !isServiceEnabled -> MaterialTheme.colorScheme.onError
+        isActivelyBlocking -> MaterialTheme.colorScheme.onPrimary
+        else -> MaterialTheme.colorScheme.onSecondary
+    }
+
+    val titleText = when {
+        !isServiceEnabled -> stringResource(R.string.service_inactive_title)
+        isProtectionPaused -> "Protection Paused"
+        !isWithinSchedule -> "Outside Study Hours"
+        else -> stringResource(R.string.service_active_title)
+    }
+
+    val subtitleText = when {
+        !isServiceEnabled -> "Action required"
+        isProtectionPaused -> "Tap Resume or Quick Settings tile to re-enable"
+        !isWithinSchedule -> "Standby until next study window"
+        else -> "Ready to monitor active feeds"
+    }
+
+    val bodyText = when {
+        !isServiceEnabled -> stringResource(R.string.service_inactive_desc)
+        isProtectionPaused -> "FocusGuard is paused via Quick Settings or app toggle. Short-form feeds are currently allowed."
+        !isWithinSchedule -> "Study-Hour Schedule is enabled and current time is outside your focus window."
+        else -> stringResource(R.string.service_active_desc)
     }
 
     Card(
@@ -71,27 +109,21 @@ fun StatusBanner(
                     modifier = Modifier
                         .size(44.dp)
                         .background(
-                            color = if (isActive) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.error
-                            },
+                            color = iconBgColor,
                             shape = CircleShape
                         ),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        painter = if (isActive) {
+                        painter = if (isActivelyBlocking) {
                             painterResource(id = R.drawable.ic_check)
-                        } else {
+                        } else if (!isServiceEnabled) {
                             painterResource(id = R.drawable.ic_warning)
+                        } else {
+                            painterResource(id = R.drawable.ic_info)
                         },
                         contentDescription = null,
-                        tint = if (isActive) {
-                            MaterialTheme.colorScheme.onPrimary
-                        } else {
-                            MaterialTheme.colorScheme.onError
-                        },
+                        tint = iconTint,
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -100,17 +132,13 @@ fun StatusBanner(
 
                 Column {
                     Text(
-                        text = if (isActive) {
-                            stringResource(R.string.service_active_title)
-                        } else {
-                            stringResource(R.string.service_inactive_title)
-                        },
+                        text = titleText,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = contentColor
                     )
                     Text(
-                        text = if (isActive) "Ready to monitor active feeds" else "Action required",
+                        text = subtitleText,
                         style = MaterialTheme.typography.bodySmall,
                         color = contentColor.copy(alpha = 0.8f)
                     )
@@ -120,17 +148,14 @@ fun StatusBanner(
             Spacer(modifier = Modifier.height(12.dp))
 
             Text(
-                text = if (isActive) {
-                    stringResource(R.string.service_active_desc)
-                } else {
-                    stringResource(R.string.service_inactive_desc)
-                },
+                text = bodyText,
                 style = MaterialTheme.typography.bodyMedium,
                 color = contentColor
             )
 
-            if (!isActive) {
-                Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(16.dp))
+
+            if (!isServiceEnabled) {
                 Button(
                     onClick = onEnableServiceClick,
                     modifier = Modifier.fillMaxWidth(),
@@ -148,6 +173,17 @@ fun StatusBanner(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = stringResource(R.string.btn_enable_service),
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            } else {
+                OutlinedButton(
+                    onClick = onTogglePauseClick,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(
+                        text = if (isProtectionPaused) "Resume Protection" else "Pause Protection",
                         fontWeight = FontWeight.SemiBold
                     )
                 }
