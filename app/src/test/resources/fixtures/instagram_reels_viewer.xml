@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy rotation="0">
+  <node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="com.instagram.android" content-desc="">
+    <node index="0" text="" resource-id="com.instagram.android:id/clips_viewer_fragment_container" class="android.widget.FrameLayout" package="com.instagram.android" content-desc="">
+      <node index="0" text="" resource-id="com.instagram.android:id/clips_viewer_view_pager" class="androidx.viewpager2.widget.ViewPager2" package="com.instagram.android" content-desc="" scrollable="true">
+        <node index="0" text="" resource-id="com.instagram.android:id/clips_video_container" class="android.widget.FrameLayout" package="com.instagram.android" content-desc="" />
+      </node>
+    </node>
+  </node>
+</hierarchy>

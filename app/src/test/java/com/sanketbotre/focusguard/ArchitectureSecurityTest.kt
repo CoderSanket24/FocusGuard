@@ -82,5 +82,13 @@ class ArchitectureSecurityTest {
             "Config must listen for window state and content changes",
             content.contains("typeWindowStateChanged") && content.contains("typeWindowContentChanged")
         )
+        assertFalse(
+            "Least privilege: unused flagRetrieveInteractiveWindows should not be requested",
+            content.contains("flagRetrieveInteractiveWindows")
+        )
+        assertTrue(
+            "Config should scope initial packageNames before dynamic update",
+            content.contains("android:packageNames=")
+        )
     }
 }

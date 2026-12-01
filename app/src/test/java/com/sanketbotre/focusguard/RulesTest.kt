@@ -1,6 +1,7 @@
 package com.sanketbotre.focusguard
 
 import com.sanketbotre.focusguard.reconnaissance.TargetAppSignatures
+import com.sanketbotre.focusguard.rules.InstagramReelsRule
 import com.sanketbotre.focusguard.rules.LinkedInVideoRule
 import com.sanketbotre.focusguard.rules.RuleRegistry
 import com.sanketbotre.focusguard.rules.UiInspector
@@ -33,10 +34,11 @@ class RulesTest {
     @Test
     fun `RuleRegistry resolves supported apps and returns null for unknown packages`() {
         assertEquals(YouTubeShortsRule, RuleRegistry.getRuleForPackage("com.google.android.youtube"))
+        assertEquals(InstagramReelsRule, RuleRegistry.getRuleForPackage("com.instagram.android"))
         assertEquals(LinkedInVideoRule, RuleRegistry.getRuleForPackage("com.linkedin.android"))
         assertNull(RuleRegistry.getRuleForPackage("com.android.chrome"))
         assertTrue(RuleRegistry.getSupportedPackages().containsAll(
-            listOf("com.google.android.youtube", "com.linkedin.android")
+            listOf("com.google.android.youtube", "com.instagram.android", "com.linkedin.android")
         ))
     }
 
@@ -138,5 +140,47 @@ class RulesTest {
 
         assertFalse(result.isMatch)
         assertNotNull(result.guardViewId)
+    }
+
+    @Test
+    fun `InstagramReelsRule matches full-screen Reels viewer IDs`() {
+        val inspector = FakeUiInspector(
+            viewIds = setOf(
+                "com.instagram.android:id/clips_viewer_view_pager",
+                "com.instagram.android:id/clips_video_container"
+            )
+        )
+        val result = InstagramReelsRule.evaluate(inspector)
+
+        assertTrue(result.isMatch)
+        assertTrue(result.matchedViewId in TargetAppSignatures.Instagram.REELS_PLAYER_VIEW_IDS)
+    }
+
+    @Test
+    fun `InstagramReelsRule protects Stories, DMs, and Home Feed inline previews`() {
+        val storiesInspector = FakeUiInspector(
+            viewIds = setOf(
+                "com.instagram.android:id/reel_viewer_root",
+                "com.instagram.android:id/clips_video_container"
+            )
+        )
+        assertFalse(InstagramReelsRule.evaluate(storiesInspector).isMatch)
+
+        val dmInspector = FakeUiInspector(
+            viewIds = setOf(
+                "com.instagram.android:id/direct_inbox_container",
+                "com.instagram.android:id/clips_video_container"
+            )
+        )
+        assertFalse(InstagramReelsRule.evaluate(dmInspector).isMatch)
+
+        val homeFeedInspector = FakeUiInspector(
+            viewIds = setOf(
+                "com.instagram.android:id/stories_tray",
+                "com.instagram.android:id/row_feed_photo_imageview",
+                "com.instagram.android:id/clips_video_container"
+            )
+        )
+        assertFalse(InstagramReelsRule.evaluate(homeFeedInspector).isMatch)
     }
 }

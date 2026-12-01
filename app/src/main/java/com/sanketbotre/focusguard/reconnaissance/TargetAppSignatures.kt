@@ -74,4 +74,35 @@ object TargetAppSignatures {
             "com.linkedin.android:id/home_bottom_bar"
         )
     }
+
+    object Instagram {
+        const val PACKAGE_NAME = "com.instagram.android"
+
+        /**
+         * Resource IDs belonging to Instagram's Reels (Clips) vertical feed viewer.
+         * Note: Instagram uses "reel_viewer_*" internally for Stories, whereas Reels use "clips_*".
+         */
+        val REELS_PLAYER_VIEW_IDS = setOf(
+            "com.instagram.android:id/clips_viewer_view_pager",
+            "com.instagram.android:id/clips_viewer_fragment_container",
+            "com.instagram.android:id/clips_swipe_refresh_container",
+            "com.instagram.android:id/clips_video_container",
+            "com.instagram.android:id/clips_media_component"
+        )
+
+        /**
+         * Guards protecting Instagram Stories, Direct Messages, and normal Home Feed posts.
+         */
+        val FEED_GUARD_IDS = setOf(
+            "com.instagram.android:id/reel_viewer_root",
+            "com.instagram.android:id/stories_tray",
+            "com.instagram.android:id/direct_inbox_container",
+            "com.instagram.android:id/row_feed_photo_imageview"
+        )
+
+        val FULLSCREEN_REELS_VIEWER_IDS = setOf(
+            "com.instagram.android:id/clips_viewer_view_pager",
+            "com.instagram.android:id/clips_viewer_fragment_container"
+        )
+    }
 }

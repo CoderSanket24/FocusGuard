@@ -7,6 +7,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
+import com.sanketbotre.focusguard.BuildConfig
 import com.sanketbotre.focusguard.data.PrefsManager
 import com.sanketbotre.focusguard.data.StudySchedule
 import com.sanketbotre.focusguard.rules.RuleRegistry
@@ -129,7 +130,8 @@ class FocusGuardService : AccessibilityService() {
         val withinSchedule = studySchedule.isBlockingAllowed(LocalTime.now())
         val rootNode by lazy(LazyThreadSafetyMode.NONE) { safeGetRootNode() }
 
-        if (dryRunMode &&
+        if (BuildConfig.DEBUG &&
+            dryRunMode &&
             !protectionPaused &&
             withinSchedule &&
             pkgName in enabledPackages &&
@@ -149,7 +151,7 @@ class FocusGuardService : AccessibilityService() {
             rootPackageNameProvider = { safeGetPackageName(rootNode) },
             inspectorProvider = { rootNode?.let { AccessibilityNodeUiInspector(it) } },
             enabledPackages = enabledPackages,
-            isDryRun = dryRunMode,
+            isDryRun = BuildConfig.DEBUG && dryRunMode,
             isProtectionPaused = protectionPaused,
             isWithinStudySchedule = withinSchedule,
             onTriggerBack = ::safePerformBack,
@@ -171,14 +173,14 @@ class FocusGuardService : AccessibilityService() {
             rootPackageName = rootPkgName,
             inspectorProvider = { rootNode?.let { AccessibilityNodeUiInspector(it) } },
             enabledPackages = enabledPackages,
-            isDryRun = dryRunMode,
+            isDryRun = BuildConfig.DEBUG && dryRunMode,
             isProtectionPaused = protectionPaused,
             isWithinStudySchedule = withinSchedule,
             onTriggerBack = ::safePerformBack,
             recheckWindowCallback = ::performScheduledRecheck
         )
 
-        if (decision is EngineDecision.Blocked || decision is EngineDecision.DryRunBlocked) {
+        if (BuildConfig.DEBUG && (decision is EngineDecision.Blocked || decision is EngineDecision.DryRunBlocked)) {
             Log.i(TAG, "[POST_COOLDOWN_RECHECK] Caught static/loading short-form screen")
         }
         recordStatsIfBlocked(decision)
@@ -187,8 +189,10 @@ class FocusGuardService : AccessibilityService() {
 
     private fun recordStatsIfBlocked(decision: EngineDecision) {
         if (decision is EngineDecision.Blocked && decision.backActionSucceeded && ::prefsManager.isInitialized) {
-            val dailyCount = prefsManager.recordBlockPrevented(LocalDate.now())
-            Log.i(TAG, "[STATS] Daily blocks prevented today: $dailyCount")
+            val dailyCount = prefsManager.recordBlockPrevented(LocalDate.now(), decision.rule.packageName)
+            if (BuildConfig.DEBUG) {
+                Log.i(TAG, "[STATS] Daily blocks prevented today: $dailyCount")
+            }
         }
     }
 
@@ -217,6 +221,8 @@ class FocusGuardService : AccessibilityService() {
     }
 
     private fun logDecision(decision: EngineDecision) {
+        if (!BuildConfig.DEBUG) return
+
         when (decision) {
             is EngineDecision.Blocked -> {
                 if (decision.backActionSucceeded) {

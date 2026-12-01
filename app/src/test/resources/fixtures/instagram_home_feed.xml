@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy rotation="0">
+  <node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="com.instagram.android" content-desc="">
+    <node index="0" text="" resource-id="com.instagram.android:id/stories_tray" class="androidx.recyclerview.widget.RecyclerView" package="com.instagram.android" content-desc="" />
+    <node index="1" text="" resource-id="com.instagram.android:id/row_feed_photo_imageview" class="android.widget.ImageView" package="com.instagram.android" content-desc="Post photo" />
+    <node index="2" text="" resource-id="com.instagram.android:id/clips_video_container" class="android.widget.FrameLayout" package="com.instagram.android" content-desc="Inline reel preview" />
+  </node>
+</hierarchy>

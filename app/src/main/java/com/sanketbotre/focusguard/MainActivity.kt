@@ -41,10 +41,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.sanketbotre.focusguard.data.PrefsManager
 import com.sanketbotre.focusguard.rules.RuleRegistry
 import com.sanketbotre.focusguard.tile.FocusGuardTileService
+import com.sanketbotre.focusguard.ui.components.AboutPrivacyCard
+import com.sanketbotre.focusguard.ui.components.AccessibilityConsentDialog
 import com.sanketbotre.focusguard.ui.components.AppTogglesCard
 import com.sanketbotre.focusguard.ui.components.BatteryOptimizationCard
 import com.sanketbotre.focusguard.ui.components.PrivacyGuaranteeCard
 import com.sanketbotre.focusguard.ui.components.RestrictedSettingsCard
+import com.sanketbotre.focusguard.ui.components.SetupGuideCard
 import com.sanketbotre.focusguard.ui.components.StatsCard
 import com.sanketbotre.focusguard.ui.components.StatusBanner
 import com.sanketbotre.focusguard.ui.components.StudyScheduleCard
@@ -52,6 +55,7 @@ import com.sanketbotre.focusguard.ui.components.WiringStatusCard
 import com.sanketbotre.focusguard.ui.theme.FocusGuardTheme
 import com.sanketbotre.focusguard.util.AccessibilityUtils
 import com.sanketbotre.focusguard.util.BatteryOptimizationUtils
+import com.sanketbotre.focusguard.util.InstallSourceUtils
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -73,6 +77,7 @@ fun FocusGuardApp() {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val prefsManager = remember(context) { PrefsManager.getInstance(context) }
+    val isSideloaded = remember(context) { InstallSourceUtils.isSideloaded(context) }
 
     var isServiceActive by remember {
         mutableStateOf(AccessibilityUtils.isServiceEnabled(context))
@@ -98,9 +103,13 @@ fun FocusGuardApp() {
     var totalBlocksCount by remember {
         mutableIntStateOf(prefsManager.getTotalBlocksCount())
     }
+    var appBlockCounts by remember {
+        mutableStateOf(prefsManager.getAllAppBlockCounts())
+    }
     var isWithinSchedule by remember {
         mutableStateOf(studySchedule.isBlockingAllowed(LocalTime.now()))
     }
+    var showConsentDialog by remember { mutableStateOf(false) }
 
     fun syncUiState() {
         isServiceActive = AccessibilityUtils.isServiceEnabled(context)
@@ -113,6 +122,18 @@ fun FocusGuardApp() {
         isWithinSchedule = loadedSchedule.isBlockingAllowed(LocalTime.now())
         dailyBlocksCount = prefsManager.getDailyBlocksCount(LocalDate.now())
         totalBlocksCount = prefsManager.getTotalBlocksCount()
+        appBlockCounts = prefsManager.getAllAppBlockCounts()
+    }
+
+    fun launchAccessibilitySettingsWithConsent() {
+        if (prefsManager.hasAcceptedAccessibilityDisclosure()) {
+            BatteryOptimizationUtils.safeStartActivity(
+                context,
+                AccessibilityUtils.getAccessibilitySettingsIntent()
+            )
+        } else {
+            showConsentDialog = true
+        }
     }
 
     // Automatically re-query service, battery exemption, schedule, stats, and prefs on resume
@@ -132,6 +153,7 @@ fun FocusGuardApp() {
             isWithinSchedule = updatedSchedule.isBlockingAllowed(LocalTime.now())
             dailyBlocksCount = prefsManager.getDailyBlocksCount(LocalDate.now())
             totalBlocksCount = prefsManager.getTotalBlocksCount()
+            appBlockCounts = prefsManager.getAllAppBlockCounts()
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         prefsManager.registerListener(prefListener)
@@ -139,6 +161,22 @@ fun FocusGuardApp() {
             lifecycleOwner.lifecycle.removeObserver(observer)
             prefsManager.unregisterListener(prefListener)
         }
+    }
+
+    if (showConsentDialog) {
+        AccessibilityConsentDialog(
+            onConfirm = {
+                prefsManager.setAccessibilityDisclosureAccepted(true)
+                showConsentDialog = false
+                BatteryOptimizationUtils.safeStartActivity(
+                    context,
+                    AccessibilityUtils.getAccessibilitySettingsIntent()
+                )
+            },
+            onDismiss = {
+                showConsentDialog = false
+            }
+        )
     }
 
     val enabledCount = RuleRegistry.allRules.count { ruleStates[it.prefKey] ?: true }
@@ -154,7 +192,7 @@ fun FocusGuardApp() {
                             fontSize = 20.sp
                         )
                         Text(
-                            text = "Privacy-First Feed Blocker",
+                            text = stringResource(R.string.app_subtitle),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -176,28 +214,42 @@ fun FocusGuardApp() {
         ) {
             Spacer(modifier = Modifier.height(4.dp))
 
-            // Main Service Status Banner (with Pause/Resume control synced with QS Tile)
+            // Main Service Status Banner (with Pause/Resume + System Accessibility quick jump)
             StatusBanner(
                 isServiceEnabled = isServiceActive,
                 isProtectionPaused = isProtectionPaused,
                 isWithinSchedule = isWithinSchedule,
-                onEnableServiceClick = {
-                    BatteryOptimizationUtils.safeStartActivity(
-                        context,
-                        AccessibilityUtils.getAccessibilitySettingsIntent()
-                    )
-                },
+                onEnableServiceClick = ::launchAccessibilitySettingsWithConsent,
                 onTogglePauseClick = {
                     val nextPaused = !isProtectionPaused
                     prefsManager.setProtectionPaused(nextPaused)
                     isProtectionPaused = nextPaused
                     FocusGuardTileService.requestTileUpdate(context)
+                },
+                onOpenAccessibilitySettingsClick = {
+                    BatteryOptimizationUtils.safeStartActivity(
+                        context,
+                        AccessibilityUtils.getAccessibilitySettingsIntent()
+                    )
                 }
             )
 
-            // Restricted Settings Guide for Android 13+
+            // Guided Setup Checklist shown until core permissions are completed
             AnimatedVisibility(
-                visible = !isServiceActive,
+                visible = !isServiceActive || !isBatteryExempt,
+                enter = fadeIn(),
+                exit = fadeOut()
+            ) {
+                SetupGuideCard(
+                    isServiceEnabled = isServiceActive,
+                    isBatteryExempt = isBatteryExempt,
+                    enabledAppsCount = enabledCount
+                )
+            }
+
+            // Restricted Settings Guide (only shown when sideloaded outside app stores)
+            AnimatedVisibility(
+                visible = !isServiceActive && isSideloaded,
                 enter = fadeIn(),
                 exit = fadeOut()
             ) {
@@ -211,13 +263,27 @@ fun FocusGuardApp() {
                 )
             }
 
-            // Daily & All-Time Blocks Prevented Stats
+            // Daily, All-Time & Per-App Blocks Prevented Stats
             StatsCard(
                 dailyBlocksCount = dailyBlocksCount,
                 totalBlocksCount = totalBlocksCount,
+                rules = RuleRegistry.allRules,
+                appBlockCounts = appBlockCounts,
                 onResetDailyClick = {
                     prefsManager.resetDailyBlocksCount(LocalDate.now())
                     dailyBlocksCount = 0
+                }
+            )
+
+            // Per-App Toggles Section
+            AppTogglesCard(
+                rules = RuleRegistry.allRules,
+                ruleStates = ruleStates,
+                isServiceActive = isServiceActive && !isProtectionPaused,
+                onRuleToggle = { rule, enabled ->
+                    prefsManager.setRuleEnabled(rule, enabled)
+                    ruleStates = prefsManager.getAllRuleStates()
+                    FocusGuardTileService.requestTileUpdate(context)
                 }
             )
 
@@ -241,18 +307,6 @@ fun FocusGuardApp() {
                 }
             )
 
-            // Per-App Toggles Section
-            AppTogglesCard(
-                rules = RuleRegistry.allRules,
-                ruleStates = ruleStates,
-                isServiceActive = isServiceActive && !isProtectionPaused,
-                onRuleToggle = { rule, enabled ->
-                    prefsManager.setRuleEnabled(rule, enabled)
-                    ruleStates = prefsManager.getAllRuleStates()
-                    FocusGuardTileService.requestTileUpdate(context)
-                }
-            )
-
             // OEM Battery Optimization Hardening Card
             BatteryOptimizationCard(
                 isExempt = isBatteryExempt,
@@ -264,17 +318,23 @@ fun FocusGuardApp() {
             // Privacy Guarantee Card
             PrivacyGuaranteeCard()
 
-            // Engine & Diagnostics Card
-            WiringStatusCard(
-                isActive = isServiceActive,
-                isBatteryExempt = isBatteryExempt,
-                enabledPackageCount = if (isProtectionPaused) 0 else enabledCount,
-                isDryRun = isDryRun,
-                onDryRunToggle = { enabled ->
-                    prefsManager.setDryRunMode(enabled)
-                    isDryRun = enabled
-                }
-            )
+            // Developer Diagnostics in Debug builds; Consumer About Card in Release builds
+            if (BuildConfig.DEBUG) {
+                WiringStatusCard(
+                    isActive = isServiceActive,
+                    isBatteryExempt = isBatteryExempt,
+                    enabledPackageCount = if (isProtectionPaused) 0 else enabledCount,
+                    isDryRun = isDryRun,
+                    onDryRunToggle = { enabled ->
+                        prefsManager.setDryRunMode(enabled)
+                        isDryRun = enabled
+                    }
+                )
+            } else {
+                AboutPrivacyCard(
+                    onViewDisclosureClick = { showConsentDialog = true }
+                )
+            }
 
             Spacer(modifier = Modifier.height(16.dp))
         }

@@ -116,6 +116,20 @@ class UiHierarchyAnalyzerTest {
     }
 
     @Test
+    fun `analyze detects Instagram Reels viewer while preserving Stories and Home Feed`() {
+        val reelsNodes = UiHierarchyAnalyzer.parseDumpXml(loadFixture("instagram_reels_viewer.xml"))
+        val reelsResult = UiHierarchyAnalyzer.analyze(reelsNodes)
+        assertTrue(reelsResult.isTargetPlayer)
+        assertEquals(TargetAppSignatures.Instagram.PACKAGE_NAME, reelsResult.matchedPackage)
+
+        val storiesNodes = UiHierarchyAnalyzer.parseDumpXml(loadFixture("instagram_stories_viewer.xml"))
+        assertFalse(UiHierarchyAnalyzer.analyze(storiesNodes).isTargetPlayer)
+
+        val feedNodes = UiHierarchyAnalyzer.parseDumpXml(loadFixture("instagram_home_feed.xml"))
+        assertFalse(UiHierarchyAnalyzer.analyze(feedNodes).isTargetPlayer)
+    }
+
+    @Test
     fun `analyze handles empty or blank dump gracefully`() {
         val emptyNodes = UiHierarchyAnalyzer.parseDumpXml("")
         val result = UiHierarchyAnalyzer.analyze(emptyNodes)

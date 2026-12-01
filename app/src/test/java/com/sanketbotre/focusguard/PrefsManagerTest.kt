@@ -3,6 +3,7 @@ package com.sanketbotre.focusguard
 import android.content.SharedPreferences
 import com.sanketbotre.focusguard.data.PrefsManager
 import com.sanketbotre.focusguard.reconnaissance.TargetAppSignatures
+import com.sanketbotre.focusguard.rules.InstagramReelsRule
 import com.sanketbotre.focusguard.rules.LinkedInVideoRule
 import com.sanketbotre.focusguard.rules.YouTubeShortsRule
 import org.junit.Assert.assertEquals
@@ -81,10 +82,15 @@ class PrefsManagerTest {
         val prefsManager = PrefsManager(FakeSharedPreferences())
 
         assertTrue(prefsManager.isRuleEnabled(YouTubeShortsRule))
+        assertTrue(prefsManager.isRuleEnabled(InstagramReelsRule))
         assertTrue(prefsManager.isRuleEnabled(LinkedInVideoRule))
         assertFalse(prefsManager.isDryRunMode())
         assertEquals(
-            setOf(TargetAppSignatures.YouTube.PACKAGE_NAME, TargetAppSignatures.LinkedIn.PACKAGE_NAME),
+            setOf(
+                TargetAppSignatures.YouTube.PACKAGE_NAME,
+                TargetAppSignatures.Instagram.PACKAGE_NAME,
+                TargetAppSignatures.LinkedIn.PACKAGE_NAME
+            ),
             prefsManager.getEnabledPackages()
         )
     }
@@ -96,12 +102,18 @@ class PrefsManagerTest {
         prefsManager.setRuleEnabled(LinkedInVideoRule, false)
 
         assertTrue(prefsManager.isRuleEnabled(YouTubeShortsRule))
+        assertTrue(prefsManager.isRuleEnabled(InstagramReelsRule))
         assertFalse(prefsManager.isRuleEnabled(LinkedInVideoRule))
         assertTrue(prefsManager.isPackageEnabled(TargetAppSignatures.YouTube.PACKAGE_NAME))
+        assertTrue(prefsManager.isPackageEnabled(TargetAppSignatures.Instagram.PACKAGE_NAME))
         assertFalse(prefsManager.isPackageEnabled(TargetAppSignatures.LinkedIn.PACKAGE_NAME))
-        assertEquals(setOf(TargetAppSignatures.YouTube.PACKAGE_NAME), prefsManager.getEnabledPackages())
+        assertEquals(
+            setOf(TargetAppSignatures.YouTube.PACKAGE_NAME, TargetAppSignatures.Instagram.PACKAGE_NAME),
+            prefsManager.getEnabledPackages()
+        )
 
         prefsManager.setRuleEnabled(YouTubeShortsRule, false)
+        prefsManager.setRuleEnabled(InstagramReelsRule, false)
         assertTrue(prefsManager.getEnabledPackages().isEmpty())
 
         prefsManager.setRuleEnabled(LinkedInVideoRule, true)
@@ -184,5 +196,25 @@ class PrefsManagerTest {
         prefsManager.resetDailyBlocksCount(day2)
         assertEquals(0, prefsManager.getDailyBlocksCount(day2))
         assertEquals(3, prefsManager.getTotalBlocksCount())
+    }
+
+    @Test
+    fun `tracks per-app block breakdown and accessibility disclosure acceptance`() {
+        val prefsManager = PrefsManager(FakeSharedPreferences())
+        val today = LocalDate.of(2026, 12, 1)
+
+        assertFalse(prefsManager.hasAcceptedAccessibilityDisclosure())
+        prefsManager.setAccessibilityDisclosureAccepted(true)
+        assertTrue(prefsManager.hasAcceptedAccessibilityDisclosure())
+
+        prefsManager.recordBlockPrevented(today, TargetAppSignatures.YouTube.PACKAGE_NAME)
+        prefsManager.recordBlockPrevented(today, TargetAppSignatures.YouTube.PACKAGE_NAME)
+        prefsManager.recordBlockPrevented(today, TargetAppSignatures.Instagram.PACKAGE_NAME)
+
+        assertEquals(3, prefsManager.getDailyBlocksCount(today))
+        assertEquals(3, prefsManager.getTotalBlocksCount())
+        assertEquals(2, prefsManager.getAppBlocksCount(TargetAppSignatures.YouTube.PACKAGE_NAME))
+        assertEquals(1, prefsManager.getAppBlocksCount(TargetAppSignatures.Instagram.PACKAGE_NAME))
+        assertEquals(0, prefsManager.getAppBlocksCount(TargetAppSignatures.LinkedIn.PACKAGE_NAME))
     }
 }

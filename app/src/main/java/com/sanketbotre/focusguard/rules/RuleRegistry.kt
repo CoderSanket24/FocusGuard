@@ -7,6 +7,7 @@ object RuleRegistry {
 
     val allRules: List<AppRule> = listOf(
         YouTubeShortsRule,
+        InstagramReelsRule,
         LinkedInVideoRule
     )
 

@@ -59,6 +59,14 @@ class PrefsManager(
         prefs.edit().putBoolean(KEY_PROTECTION_PAUSED, paused).apply()
     }
 
+    fun hasAcceptedAccessibilityDisclosure(): Boolean {
+        return prefs.getBoolean(KEY_ACCESSIBILITY_DISCLOSURE_ACCEPTED, false)
+    }
+
+    fun setAccessibilityDisclosureAccepted(accepted: Boolean) {
+        prefs.edit().putBoolean(KEY_ACCESSIBILITY_DISCLOSURE_ACCEPTED, accepted).apply()
+    }
+
     fun getStudySchedule(): StudySchedule {
         val enabled = prefs.getBoolean(KEY_SCHEDULE_ENABLED, false)
         val startMinutes = prefs.getInt(
@@ -103,22 +111,43 @@ class PrefsManager(
         return prefs.getInt(KEY_TOTAL_BLOCKS_COUNT, 0).coerceAtLeast(0)
     }
 
+    @Synchronized
+    fun getAppBlocksCount(packageName: String): Int {
+        return prefs.getInt("$KEY_PREFIX_APP_BLOCKS$packageName", 0).coerceAtLeast(0)
+    }
+
+    @Synchronized
+    fun getAllAppBlockCounts(): Map<String, Int> {
+        return ruleRegistry.allRules.associate { rule ->
+            rule.packageName to getAppBlocksCount(rule.packageName)
+        }
+    }
+
     /**
-     * Atomically increments both today's block counter (rolling over cleanly at midnight)
-     * and the all-time block counter. Returns the updated daily count.
+     * Atomically increments today's block counter (rolling over cleanly at midnight),
+     * the all-time block counter, and optionally the per-app counter. Returns updated daily count.
      */
     @Synchronized
-    fun recordBlockPrevented(today: LocalDate = LocalDate.now()): Int {
+    fun recordBlockPrevented(
+        today: LocalDate = LocalDate.now(),
+        packageName: String? = null
+    ): Int {
         val todayIso = today.toString()
         val currentDaily = getDailyBlocksCount(today)
         val newDaily = currentDaily + 1
         val newTotal = getTotalBlocksCount() + 1
 
-        prefs.edit()
+        val editor = prefs.edit()
             .putString(KEY_DAILY_BLOCKS_DATE, todayIso)
             .putInt(KEY_DAILY_BLOCKS_COUNT, newDaily)
             .putInt(KEY_TOTAL_BLOCKS_COUNT, newTotal)
-            .apply()
+
+        if (!packageName.isNullOrBlank()) {
+            val newAppCount = getAppBlocksCount(packageName) + 1
+            editor.putInt("$KEY_PREFIX_APP_BLOCKS$packageName", newAppCount)
+        }
+
+        editor.apply()
         return newDaily
     }
 
@@ -148,6 +177,8 @@ class PrefsManager(
         const val KEY_DAILY_BLOCKS_COUNT = "daily_blocks_count"
         const val KEY_DAILY_BLOCKS_DATE = "daily_blocks_date"
         const val KEY_TOTAL_BLOCKS_COUNT = "total_blocks_count"
+        const val KEY_PREFIX_APP_BLOCKS = "app_blocks_count_"
+        const val KEY_ACCESSIBILITY_DISCLOSURE_ACCEPTED = "accessibility_disclosure_accepted"
         const val DEFAULT_RULE_ENABLED = true
 
         @Volatile
