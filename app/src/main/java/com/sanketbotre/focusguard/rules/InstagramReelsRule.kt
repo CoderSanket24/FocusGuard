@@ -18,7 +18,24 @@ object InstagramReelsRule : AppRule {
     private const val DIRECT_INBOX_ID = "com.instagram.android:id/direct_inbox_container"
 
     override fun evaluate(inspector: UiInspector): RuleMatchResult {
-        val reelsId = inspector.findFirstPresentViewId(TargetAppSignatures.Instagram.REELS_PLAYER_VIEW_IDS)
+        val selectedNonReelsTab = inspector.findFirstSelectedViewId(
+            TargetAppSignatures.Instagram.NON_REELS_TAB_IDS
+        )
+        if (selectedNonReelsTab != null) {
+            return RuleMatchResult(
+                isMatch = false,
+                packageName = packageName,
+                guardViewId = selectedNonReelsTab,
+                reason = "Safe: Non-Reels Instagram tab active ($selectedNonReelsTab), ignoring"
+            )
+        }
+
+        val fullScreenReelsId = inspector.findFirstFullScreenViewId(
+            TargetAppSignatures.Instagram.FULLSCREEN_REELS_VIEWER_IDS
+        )
+        val nonFullscreenPlayerIds = TargetAppSignatures.Instagram.REELS_PLAYER_VIEW_IDS -
+            TargetAppSignatures.Instagram.FULLSCREEN_REELS_VIEWER_IDS
+        val reelsId = fullScreenReelsId ?: inspector.findFirstPresentViewId(nonFullscreenPlayerIds)
         if (reelsId == null) {
             return RuleMatchResult(
                 isMatch = false,

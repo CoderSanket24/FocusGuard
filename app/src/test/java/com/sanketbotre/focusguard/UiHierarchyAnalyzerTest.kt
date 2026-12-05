@@ -130,6 +130,33 @@ class UiHierarchyAnalyzerTest {
     }
 
     @Test
+    fun `analyze ignores cached offscreen Instagram Reels tab when Home tab is active`() {
+        val cachedHomeNodes = UiHierarchyAnalyzer.parseDumpXml(
+            loadFixture("instagram_home_cached_reels.xml")
+        )
+        val result = UiHierarchyAnalyzer.analyze(cachedHomeNodes)
+        assertFalse(
+            "Off-screen cached clips_viewer_view_pager on Home feed must not trigger Back",
+            result.isTargetPlayer
+        )
+        assertEquals(TargetAppSignatures.Instagram.PACKAGE_NAME, result.matchedPackage)
+    }
+
+    @Test
+    fun `analyze detects active Explore Reel even when cached offscreen Home nodes exist`() {
+        val exploreReelNodes = UiHierarchyAnalyzer.parseDumpXml(
+            loadFixture("instagram_explore_reel_viewer.xml")
+        )
+        val result = UiHierarchyAnalyzer.analyze(exploreReelNodes)
+        assertTrue(
+            "Visible full-screen Explore Reel must still trigger Back even with off-screen Home feed",
+            result.isTargetPlayer
+        )
+        assertEquals(TargetAppSignatures.Instagram.PACKAGE_NAME, result.matchedPackage)
+        assertEquals("com.instagram.android:id/clips_viewer_view_pager", result.matchedPlayerId)
+    }
+
+    @Test
     fun `analyze handles empty or blank dump gracefully`() {
         val emptyNodes = UiHierarchyAnalyzer.parseDumpXml("")
         val result = UiHierarchyAnalyzer.analyze(emptyNodes)

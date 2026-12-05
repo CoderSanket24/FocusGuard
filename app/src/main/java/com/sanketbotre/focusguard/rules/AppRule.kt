@@ -6,9 +6,21 @@ package com.sanketbotre.focusguard.rules
  */
 interface UiInspector {
     /**
-     * Returns the first View ID from [viewIds] present in the current UI hierarchy, or null if none exist.
+     * Returns the first View ID from [viewIds] present and visibly on screen in the UI hierarchy.
      */
     fun findFirstPresentViewId(viewIds: Collection<String>): String?
+
+    /**
+     * Returns the first View ID from [viewIds] occupying a dominant portion of the active window
+     * (filtering out off-screen cached ViewPager siblings and tiny horizontal swipe edge-peeks).
+     */
+    fun findFirstFullScreenViewId(viewIds: Collection<String>): String? =
+        findFirstPresentViewId(viewIds)
+
+    /**
+     * Returns the first View ID from [viewIds] that is visibly present and marked selected.
+     */
+    fun findFirstSelectedViewId(viewIds: Collection<String>): String? = null
 
     /**
      * Returns true if any View ID from [viewIds] is present in the current UI hierarchy.

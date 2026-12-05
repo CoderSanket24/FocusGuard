@@ -85,24 +85,46 @@ object TargetAppSignatures {
         val REELS_PLAYER_VIEW_IDS = setOf(
             "com.instagram.android:id/clips_viewer_view_pager",
             "com.instagram.android:id/clips_viewer_fragment_container",
+            "com.instagram.android:id/clips_viewer_container",
+            "com.instagram.android:id/root_clips_layout",
             "com.instagram.android:id/clips_swipe_refresh_container",
             "com.instagram.android:id/clips_video_container",
             "com.instagram.android:id/clips_media_component"
         )
 
         /**
-         * Guards protecting Instagram Stories, Direct Messages, and normal Home Feed posts.
+         * Guards protecting Instagram Stories, Direct Messages, Explore Grid, and Home Feed posts.
          */
         val FEED_GUARD_IDS = setOf(
             "com.instagram.android:id/reel_viewer_root",
             "com.instagram.android:id/stories_tray",
+            "com.instagram.android:id/reels_tray_container",
             "com.instagram.android:id/direct_inbox_container",
-            "com.instagram.android:id/row_feed_photo_imageview"
+            "com.instagram.android:id/main_feed_action_bar",
+            "com.instagram.android:id/title_logo",
+            "com.instagram.android:id/row_feed_profile_header",
+            "com.instagram.android:id/row_feed_photo_profile_imageview",
+            "com.instagram.android:id/row_feed_photo_imageview",
+            "com.instagram.android:id/explore_action_bar"
+        )
+
+        /**
+         * Bottom navigation tabs in `swipeable_tab_view_pager` other than Reels (`clips_tab`).
+         * When any of these tabs is actively selected, cached Reels siblings must never trigger Back.
+         */
+        val NON_REELS_TAB_IDS = setOf(
+            "com.instagram.android:id/feed_tab",
+            "com.instagram.android:id/direct_tab",
+            "com.instagram.android:id/search_tab",
+            "com.instagram.android:id/profile_tab"
         )
 
         val FULLSCREEN_REELS_VIEWER_IDS = setOf(
             "com.instagram.android:id/clips_viewer_view_pager",
-            "com.instagram.android:id/clips_viewer_fragment_container"
+            "com.instagram.android:id/clips_viewer_fragment_container",
+            "com.instagram.android:id/clips_viewer_container",
+            "com.instagram.android:id/root_clips_layout",
+            "com.instagram.android:id/clips_swipe_refresh_container"
         )
     }
 }

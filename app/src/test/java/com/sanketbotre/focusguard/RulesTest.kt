@@ -17,12 +17,22 @@ class RulesTest {
 
     private class FakeUiInspector(
         private val viewIds: Set<String> = emptySet(),
+        private val fullScreenViewIds: Set<String> = viewIds,
+        private val selectedViewIds: Set<String> = emptySet(),
         private val contentDescs: Set<String> = emptySet()
     ) : UiInspector {
         var contentDescQueried = false
 
         override fun findFirstPresentViewId(viewIds: Collection<String>): String? {
             return this.viewIds.firstOrNull { it in viewIds }
+        }
+
+        override fun findFirstFullScreenViewId(viewIds: Collection<String>): String? {
+            return this.fullScreenViewIds.firstOrNull { it in viewIds }
+        }
+
+        override fun findFirstSelectedViewId(viewIds: Collection<String>): String? {
+            return this.selectedViewIds.firstOrNull { it in viewIds }
         }
 
         override fun findFirstMatchingContentDescription(descriptions: Collection<String>): String? {
@@ -157,6 +167,26 @@ class RulesTest {
     }
 
     @Test
+    fun `InstagramReelsRule ignores when non-Reels tab is selected or Reels is only an edge-peek`() {
+        val homeSelectedWithReelsInTree = FakeUiInspector(
+            viewIds = setOf(
+                "com.instagram.android:id/feed_tab",
+                "com.instagram.android:id/clips_viewer_view_pager"
+            ),
+            selectedViewIds = setOf("com.instagram.android:id/feed_tab")
+        )
+        val homeResult = InstagramReelsRule.evaluate(homeSelectedWithReelsInTree)
+        assertFalse(homeResult.isMatch)
+        assertEquals("com.instagram.android:id/feed_tab", homeResult.guardViewId)
+
+        val edgePeekOnly = FakeUiInspector(
+            viewIds = setOf("com.instagram.android:id/clips_viewer_view_pager"),
+            fullScreenViewIds = emptySet()
+        )
+        assertFalse(InstagramReelsRule.evaluate(edgePeekOnly).isMatch)
+    }
+
+    @Test
     fun `InstagramReelsRule protects Stories, DMs, and Home Feed inline previews`() {
         val storiesInspector = FakeUiInspector(
             viewIds = setOf(
@@ -176,8 +206,8 @@ class RulesTest {
 
         val homeFeedInspector = FakeUiInspector(
             viewIds = setOf(
-                "com.instagram.android:id/stories_tray",
-                "com.instagram.android:id/row_feed_photo_imageview",
+                "com.instagram.android:id/reels_tray_container",
+                "com.instagram.android:id/main_feed_action_bar",
                 "com.instagram.android:id/clips_video_container"
             )
         )

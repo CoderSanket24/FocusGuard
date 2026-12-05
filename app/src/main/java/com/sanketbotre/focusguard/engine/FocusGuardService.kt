@@ -68,7 +68,8 @@ class FocusGuardService : AccessibilityService() {
     private val prefChangeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == PrefsManager.KEY_DAILY_BLOCKS_COUNT ||
             key == PrefsManager.KEY_DAILY_BLOCKS_DATE ||
-            key == PrefsManager.KEY_TOTAL_BLOCKS_COUNT
+            key == PrefsManager.KEY_TOTAL_BLOCKS_COUNT ||
+            key?.startsWith(PrefsManager.KEY_PREFIX_APP_BLOCKS) == true
         ) {
             return@OnSharedPreferenceChangeListener
         }

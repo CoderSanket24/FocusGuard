@@ -1,0 +1,17 @@
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy rotation="0">
+  <node index="0" text="" resource-id="com.instagram.android:id/action_bar_root" class="android.widget.LinearLayout" package="com.instagram.android" content-desc="" bounds="[0,0][1080,2400]">
+    <node index="0" text="" resource-id="com.instagram.android:id/swipeable_tab_view_pager" class="androidx.viewpager.widget.ViewPager" package="com.instagram.android" content-desc="" bounds="[0,120][1080,2352]">
+      <!-- Off-screen cached Home feed clipped to the left -->
+      <node index="0" text="" resource-id="com.instagram.android:id/reels_tray_container" class="androidx.recyclerview.widget.RecyclerView" package="com.instagram.android" content-desc="" bounds="[0,288][-2160,677]" />
+      <node index="1" text="" resource-id="com.instagram.android:id/row_feed_profile_header" class="android.view.ViewGroup" package="com.instagram.android" content-desc="" bounds="[0,1664][-2160,1820]" />
+      <!-- Off-screen cached Reels tab clipped to the left -->
+      <node index="2" text="" resource-id="com.instagram.android:id/clips_viewer_view_pager" class="androidx.viewpager.widget.ViewPager" package="com.instagram.android" content-desc="" bounds="[0,120][-1080,2352]" />
+      <!-- Active Explore Reel viewer on-screen -->
+      <node index="3" text="" resource-id="com.instagram.android:id/clips_viewer_view_pager" class="androidx.viewpager.widget.ViewPager" package="com.instagram.android" content-desc="" scrollable="true" bounds="[0,120][1080,2172]">
+        <node index="0" text="Explore" resource-id="com.instagram.android:id/clips_viewer_action_bar_title" class="android.widget.Button" package="com.instagram.android" content-desc="" bounds="[192,120][1056,288]" />
+        <node index="1" text="" resource-id="com.instagram.android:id/clips_video_container" class="android.widget.FrameLayout" package="com.instagram.android" content-desc="" bounds="[0,120][1080,2172]" />
+      </node>
+    </node>
+  </node>
+</hierarchy>
