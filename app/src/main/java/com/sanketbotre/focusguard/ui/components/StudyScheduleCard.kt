@@ -3,35 +3,54 @@ package com.sanketbotre.focusguard.ui.components
 import android.app.TimePickerDialog
 import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sanketbotre.focusguard.R
 import com.sanketbotre.focusguard.data.StudySchedule
+import com.sanketbotre.focusguard.ui.theme.focusSemanticColors
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+
+private data class SchedulePreset(
+    val label: String,
+    val start: LocalTime,
+    val end: LocalTime
+)
+
+private val SCHEDULE_PRESETS = listOf(
+    SchedulePreset("Morning", LocalTime.of(6, 0), LocalTime.of(11, 0)),
+    SchedulePreset("Workday", LocalTime.of(9, 0), LocalTime.of(18, 0)),
+    SchedulePreset("Evening", LocalTime.of(18, 0), LocalTime.of(23, 0))
+)
 
 @Composable
 fun StudyScheduleCard(
@@ -43,6 +62,7 @@ fun StudyScheduleCard(
 ) {
     val context = LocalContext.current
     val timeFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault())
+    val semantic = focusSemanticColors()
 
     val badgeText = when {
         !schedule.enabled -> "ALWAYS ON"
@@ -51,18 +71,19 @@ fun StudyScheduleCard(
     }
     val badgeBg = when {
         !schedule.enabled -> MaterialTheme.colorScheme.secondaryContainer
-        isWithinSchedule -> Color(0xFFE8F5E9)
-        else -> Color(0xFFFFF3E0)
+        isWithinSchedule -> semantic.successBg
+        else -> semantic.warningBg
     }
     val badgeFg = when {
         !schedule.enabled -> MaterialTheme.colorScheme.onSecondaryContainer
-        isWithinSchedule -> Color(0xFF2E7D32)
-        else -> Color(0xFFE65100)
+        isWithinSchedule -> semantic.successFg
+        else -> semantic.warningFg
     }
 
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         )
@@ -77,38 +98,59 @@ fun StudyScheduleCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(
+                Row(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(end = 12.dp)
+                        .padding(end = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = stringResource(R.string.schedule_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .background(
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                shape = RoundedCornerShape(11.dp)
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_schedule),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(20.dp)
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = badgeBg
-                        ) {
-                            Text(
-                                text = badgeText,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = badgeFg
-                            )
-                        }
                     }
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = stringResource(R.string.schedule_subtitle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+
+                    Spacer(modifier = Modifier.width(12.dp))
+
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = stringResource(R.string.schedule_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = badgeBg
+                            ) {
+                                Text(
+                                    text = badgeText,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = badgeFg
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = stringResource(R.string.schedule_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
 
                 Switch(
@@ -119,12 +161,59 @@ fun StudyScheduleCard(
 
             AnimatedVisibility(visible = schedule.enabled) {
                 Column {
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        SCHEDULE_PRESETS.forEach { preset ->
+                            val isSelected =
+                                schedule.startTime == preset.start && schedule.endTime == preset.end
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { onTimesChanged(preset.start, preset.end) },
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isSelected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                                    }
+                                ),
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerLowest
+                                }
+                            ) {
+                                Text(
+                                    text = preset.label,
+                                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 8.dp),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        OutlinedButton(
+                        TimeSelectorTile(
+                            label = "START TIME",
+                            formattedTime = schedule.startTime.format(timeFormatter),
+                            modifier = Modifier.weight(1f),
                             onClick = {
                                 TimePickerDialog(
                                     context,
@@ -135,14 +224,12 @@ fun StudyScheduleCard(
                                     schedule.startTime.minute,
                                     DateFormat.is24HourFormat(context)
                                 ).show()
-                            },
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(text = "Start: ${schedule.startTime.format(timeFormatter)}")
-                        }
-
-                        OutlinedButton(
+                            }
+                        )
+                        TimeSelectorTile(
+                            label = "END TIME",
+                            formattedTime = schedule.endTime.format(timeFormatter),
+                            modifier = Modifier.weight(1f),
                             onClick = {
                                 TimePickerDialog(
                                     context,
@@ -153,12 +240,8 @@ fun StudyScheduleCard(
                                     schedule.endTime.minute,
                                     DateFormat.is24HourFormat(context)
                                 ).show()
-                            },
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(text = "End: ${schedule.endTime.format(timeFormatter)}")
-                        }
+                            }
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
@@ -169,6 +252,39 @@ fun StudyScheduleCard(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun TimeSelectorTile(
+    label: String,
+    formattedTime: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(12.dp)
+    Surface(
+        modifier = modifier
+            .clip(shape)
+            .clickable(onClick = onClick),
+        shape = shape,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = formattedTime,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
         }
     }
 }

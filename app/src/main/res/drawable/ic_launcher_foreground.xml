@@ -8,12 +8,12 @@
     <path
         android:fillColor="#FFFFFF"
         android:pathData="M54,24 L76,33.5 V51.5 C76,66.2 66.6,78.9 54,84 C41.4,78.9 32,66.2 32,51.5 V33.5 Z" />
-    <!-- Inner Slate Cutout -->
+    <!-- Inner Deep Midnight Pine Cutout -->
     <path
-        android:fillColor="#0F172A"
+        android:fillColor="#06221C"
         android:pathData="M54,30.5 L70,37.4 V51.2 C70,62.4 63.2,72.2 54,76.8 C44.8,72.2 38,62.4 38,51.2 V37.4 Z" />
-    <!-- Focus Check / Shield Accent -->
+    <!-- Luminous Emerald Focus Check -->
     <path
-        android:fillColor="#34D399"
+        android:fillColor="#4ADEAC"
         android:pathData="M50.8,61.6 L43.4,54.2 L46.8,50.8 L50.8,54.8 L61.6,44 L65,47.4 Z" />
 </vector>

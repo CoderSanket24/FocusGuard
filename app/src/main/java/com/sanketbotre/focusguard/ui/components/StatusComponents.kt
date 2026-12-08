@@ -1,9 +1,12 @@
 package com.sanketbotre.focusguard.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -26,17 +28,19 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sanketbotre.focusguard.BuildConfig
 import com.sanketbotre.focusguard.R
 import com.sanketbotre.focusguard.rules.RuleRegistry
+import com.sanketbotre.focusguard.ui.theme.focusSemanticColors
 
 @Composable
 fun StatusBanner(
@@ -50,11 +54,12 @@ fun StatusBanner(
 ) {
     val isActivelyBlocking = isServiceEnabled && !isProtectionPaused && isWithinSchedule
 
-    val containerColor = when {
+    val targetContainer = when {
         !isServiceEnabled -> MaterialTheme.colorScheme.errorContainer
         isActivelyBlocking -> MaterialTheme.colorScheme.primaryContainer
         else -> MaterialTheme.colorScheme.secondaryContainer
     }
+    val containerColor by animateColorAsState(targetValue = targetContainer, label = "bannerBg")
 
     val contentColor = when {
         !isServiceEnabled -> MaterialTheme.colorScheme.onErrorContainer
@@ -74,6 +79,13 @@ fun StatusBanner(
         else -> MaterialTheme.colorScheme.onSecondary
     }
 
+    val statusPillText = when {
+        !isServiceEnabled -> "SETUP"
+        isProtectionPaused -> "PAUSED"
+        !isWithinSchedule -> "STANDBY"
+        else -> "ACTIVE"
+    }
+
     val titleText = when {
         !isServiceEnabled -> stringResource(R.string.service_inactive_title)
         isProtectionPaused -> "Protection Paused"
@@ -82,22 +94,30 @@ fun StatusBanner(
     }
 
     val subtitleText = when {
-        !isServiceEnabled -> "Action required"
-        isProtectionPaused -> "Tap Resume or Quick Settings tile to re-enable"
-        !isWithinSchedule -> "Standby until next study window"
-        else -> "Ready to monitor active feeds"
+        !isServiceEnabled -> "Accessibility permission required"
+        isProtectionPaused -> "Tap Resume or Quick Settings tile"
+        !isWithinSchedule -> "Standby until next focus window"
+        else -> "Blocking distraction feeds locally"
     }
 
     val bodyText = when {
         !isServiceEnabled -> stringResource(R.string.service_inactive_desc)
         isProtectionPaused -> "FocusGuard is paused via Quick Settings or app toggle. Short-form feeds are currently allowed."
-        !isWithinSchedule -> "Study-Hour Schedule is enabled and current time is outside your focus window."
+        !isWithinSchedule -> "Study-Hour Schedule is active and current time is outside your focus window."
         else -> stringResource(R.string.service_active_desc)
+    }
+
+    val iconRes = when {
+        !isServiceEnabled -> R.drawable.ic_warning
+        isProtectionPaused -> R.drawable.ic_pause
+        !isWithinSchedule -> R.drawable.ic_schedule
+        else -> R.drawable.ic_shield_tile
     }
 
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
+        border = BorderStroke(1.dp, iconBgColor.copy(alpha = 0.25f)),
         colors = CardDefaults.cardColors(containerColor = containerColor)
     ) {
         Column(
@@ -106,54 +126,62 @@ fun StatusBanner(
                 .padding(20.dp)
         ) {
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(48.dp)
                         .background(
                             color = iconBgColor,
-                            shape = CircleShape
+                            shape = RoundedCornerShape(14.dp)
                         ),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        painter = if (isActivelyBlocking) {
-                            painterResource(id = R.drawable.ic_check)
-                        } else if (!isServiceEnabled) {
-                            painterResource(id = R.drawable.ic_warning)
-                        } else {
-                            painterResource(id = R.drawable.ic_info)
-                        },
+                        painter = painterResource(id = iconRes),
                         contentDescription = null,
                         tint = iconTint,
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(26.dp)
                     )
                 }
 
-                Spacer(modifier = Modifier.width(16.dp))
+                Spacer(modifier = Modifier.width(14.dp))
 
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = titleText,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = contentColor
                     )
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = subtitleText,
                         style = MaterialTheme.typography.bodySmall,
-                        color = contentColor.copy(alpha = 0.8f)
+                        color = contentColor.copy(alpha = 0.85f)
+                    )
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = iconBgColor.copy(alpha = 0.16f)
+                ) {
+                    Text(
+                        text = statusPillText,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = contentColor
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             Text(
                 text = bodyText,
                 style = MaterialTheme.typography.bodyMedium,
-                color = contentColor
+                color = contentColor.copy(alpha = 0.92f)
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -162,7 +190,8 @@ fun StatusBanner(
                 Button(
                     onClick = onEnableServiceClick,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    contentPadding = PaddingValues(vertical = 12.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error,
                         contentColor = MaterialTheme.colorScheme.onError
@@ -182,25 +211,51 @@ fun StatusBanner(
             } else {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    OutlinedButton(
+                    Button(
                         onClick = onTogglePauseClick,
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 11.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = iconBgColor,
+                            contentColor = iconTint
+                        )
                     ) {
+                        Icon(
+                            painter = painterResource(
+                                id = if (isProtectionPaused) R.drawable.ic_play else R.drawable.ic_pause
+                            ),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = if (isProtectionPaused) "Resume" else "Pause",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
                     OutlinedButton(
                         onClick = onOpenAccessibilitySettingsClick,
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 11.dp),
+                        border = BorderStroke(1.dp, contentColor.copy(alpha = 0.35f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = contentColor)
                     ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_settings),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = stringResource(R.string.btn_system_accessibility),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             fontWeight = FontWeight.Medium
                         )
                     }
@@ -217,9 +272,10 @@ fun RestrictedSettingsCard(
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         )
     ) {
         Column(
@@ -228,22 +284,32 @@ fun RestrictedSettingsCard(
                 .padding(16.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_info),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .background(
+                            color = MaterialTheme.colorScheme.tertiaryContainer,
+                            shape = RoundedCornerShape(10.dp)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_info),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
                 Text(
                     text = stringResource(R.string.restricted_settings_title),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             Text(
                 text = stringResource(R.string.restricted_settings_desc),
@@ -256,7 +322,7 @@ fun RestrictedSettingsCard(
 
             OutlinedButton(
                 onClick = onOpenAppInfoClick,
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(text = stringResource(R.string.btn_open_app_info))
@@ -269,7 +335,8 @@ fun RestrictedSettingsCard(
 fun PrivacyGuaranteeCard(modifier: Modifier = Modifier) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         )
@@ -282,22 +349,22 @@ fun PrivacyGuaranteeCard(modifier: Modifier = Modifier) {
         ) {
             Box(
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(40.dp)
                     .background(
                         color = MaterialTheme.colorScheme.secondaryContainer,
-                        shape = CircleShape
+                        shape = RoundedCornerShape(12.dp)
                     ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    painter = painterResource(id = R.drawable.ic_check),
+                    painter = painterResource(id = R.drawable.ic_lock),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(20.dp)
                 )
             }
 
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(14.dp))
 
             Column {
                 Text(
@@ -324,37 +391,35 @@ fun AboutPrivacyCard(
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
         )
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        text = stringResource(R.string.about_title),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "Version ${BuildConfig.VERSION_NAME} • Zero Network Access",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                TextButton(onClick = onViewDisclosureClick) {
-                    Text(text = "Disclosure")
-                }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.about_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "v${BuildConfig.VERSION_NAME} • Zero Network Access",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            TextButton(onClick = onViewDisclosureClick) {
+                Text(text = "Disclosure", fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -371,7 +436,8 @@ fun WiringStatusCard(
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
         )
@@ -403,7 +469,7 @@ fun WiringStatusCard(
             StatusItem(label = "Service Active in System", isOk = isActive)
 
             Spacer(modifier = Modifier.height(8.dp))
-            HorizontalDivider()
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
             Spacer(modifier = Modifier.height(8.dp))
 
             Row(
@@ -439,6 +505,7 @@ fun WiringStatusCard(
 
 @Composable
 private fun StatusItem(label: String, isOk: Boolean) {
+    val semantic = focusSemanticColors()
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -453,14 +520,13 @@ private fun StatusItem(label: String, isOk: Boolean) {
         )
         Surface(
             shape = RoundedCornerShape(6.dp),
-            color = if (isOk) Color(0xFFE8F5E9) else Color(0xFFFFEBEE)
+            color = if (isOk) semantic.successBg else MaterialTheme.colorScheme.errorContainer
         ) {
             Text(
                 text = if (isOk) "READY" else "PENDING",
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = if (isOk) Color(0xFF2E7D32) else Color(0xFFC62828)
+                color = if (isOk) semantic.successFg else MaterialTheme.colorScheme.onErrorContainer
             )
         }
     }

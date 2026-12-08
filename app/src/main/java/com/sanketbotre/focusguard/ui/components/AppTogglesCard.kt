@@ -1,6 +1,8 @@
 package com.sanketbotre.focusguard.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sanketbotre.focusguard.rules.AppRule
@@ -38,7 +41,8 @@ fun AppTogglesCard(
 
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         )
@@ -61,7 +65,7 @@ fun AppTogglesCard(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Toggle short-form feed blocking per app",
+                        text = "Short-form feed blocking per app",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -70,7 +74,7 @@ fun AppTogglesCard(
                 Spacer(modifier = Modifier.width(8.dp))
 
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(50),
                     color = if (enabledCount > 0) {
                         MaterialTheme.colorScheme.primaryContainer
                     } else {
@@ -83,9 +87,8 @@ fun AppTogglesCard(
                         } else {
                             "Dormant"
                         },
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
                         color = if (enabledCount > 0) {
                             MaterialTheme.colorScheme.onPrimaryContainer
                         } else {
@@ -106,8 +109,8 @@ fun AppTogglesCard(
                 )
                 if (index < rules.lastIndex) {
                     HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 8.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                        modifier = Modifier.padding(vertical = 6.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
                     )
                 }
             }
@@ -118,7 +121,7 @@ fun AppTogglesCard(
                 text = if (isServiceActive) {
                     "Dynamic filtering active: disabled apps stop waking the accessibility service altogether."
                 } else {
-                    "Preferences are saved and will apply automatically once the service is enabled."
+                    "Preferences are saved and apply automatically once FocusGuard is enabled."
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -133,34 +136,40 @@ private fun AppRuleRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
+    val visual = AppBrandVisuals.forRule(rule)
+    val badgeBg = if (checked) {
+        visual.accentColor.copy(alpha = 0.16f)
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant
+    }
+    val badgeFg = if (checked) {
+        visual.accentColor
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
+            .clip(RoundedCornerShape(12.dp))
+            .clickable { onCheckedChange(!checked) }
+            .padding(vertical = 6.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(40.dp)
+                .size(42.dp)
                 .background(
-                    color = if (checked) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceVariant
-                    },
-                    shape = RoundedCornerShape(10.dp)
+                    color = badgeBg,
+                    shape = RoundedCornerShape(12.dp)
                 ),
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = rule.appName.take(2).uppercase(),
+                text = visual.badgeCode,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                color = if (checked) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                }
+                fontWeight = FontWeight.ExtraBold,
+                color = badgeFg
             )
         }
 
@@ -178,7 +187,7 @@ private fun AppRuleRow(
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
-                text = rule.targetDescription,
+                text = visual.shortSummary,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

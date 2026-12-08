@@ -8,7 +8,7 @@
     <string name="service_inactive_desc">Enable FocusGuard in Android Accessibility Settings to detect and exit short-form video feeds.</string>
     <string name="btn_enable_service">Enable Protection</string>
     <string name="btn_open_app_info">Open App Info</string>
-    <string name="btn_system_accessibility">System Accessibility</string>
+    <string name="btn_system_accessibility">Accessibility</string>
     <string name="restricted_settings_title">Android 13+ Sideloading Notice</string>
     <string name="restricted_settings_desc">If the Accessibility toggle is greyed out with "Restricted setting":\n1. Tap "Open App Info" below\n2. Tap the three dots (⋮) in the top-right corner\n3. Select "Allow restricted settings"\n4. Authenticate and return here</string>
     <string name="privacy_guarantee_title">100% Offline Privacy</string>
