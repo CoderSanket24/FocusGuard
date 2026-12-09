@@ -9,6 +9,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,6 +34,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.sanketbotre.focusguard.R
 import com.sanketbotre.focusguard.data.StudySchedule
@@ -52,6 +55,7 @@ private val SCHEDULE_PRESETS = listOf(
     SchedulePreset("Evening", LocalTime.of(18, 0), LocalTime.of(23, 0))
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun StudyScheduleCard(
     schedule: StudySchedule,
@@ -124,14 +128,17 @@ fun StudyScheduleCard(
                     Spacer(modifier = Modifier.width(12.dp))
 
                     Column {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            itemVerticalAlignment = Alignment.CenterVertically
+                        ) {
                             Text(
                                 text = stringResource(R.string.schedule_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
                                 color = badgeBg
@@ -144,7 +151,7 @@ fun StudyScheduleCard(
                                 )
                             }
                         }
-                        Spacer(modifier = Modifier.height(2.dp))
+                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = stringResource(R.string.schedule_subtitle),
                             style = MaterialTheme.typography.bodySmall,
@@ -192,7 +199,10 @@ fun StudyScheduleCard(
                             ) {
                                 Text(
                                     text = preset.label,
-                                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 8.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 8.dp, horizontal = 8.dp),
+                                    textAlign = TextAlign.Center,
                                     style = MaterialTheme.typography.labelMedium,
                                     color = if (isSelected) {
                                         MaterialTheme.colorScheme.onPrimaryContainer
