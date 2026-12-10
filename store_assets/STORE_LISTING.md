@@ -5,7 +5,8 @@
 **Version:** `1.0.0` (`versionCode = 1`)  
 **Category:** Productivity / Tools  
 **Pricing:** Free (No ads, no in-app purchases)  
-**Privacy Policy URL (once GitHub Pages is enabled):** `https://codersanket24.github.io/FocusGuard/privacy-policy.html`  
+**Website URL (Live):** `https://focusguard-sand.vercel.app/`  
+**Privacy Policy URL (Live):** `https://focusguard-sand.vercel.app/privacy-policy.html`  
 
 ---
 
@@ -73,14 +74,13 @@ Include this note in the **Review Notes / Instructions** box when submitting to 
 
 ---
 
-## 4. Enable GitHub Pages & Release Signing
+## 4. Live Privacy Policy Site & Release Signing
 
-### A. Publish the Hosted Privacy Policy URL (Free on GitHub Pages)
-1. Push your `main` branch (`git push origin main`).
-2. On GitHub, open **Settings → Pages** in `CoderSanket24/FocusGuard`.
-3. Under **Build and deployment → Source**, pick **Deploy from a branch**.
-4. Select Branch: **`main`**, Folder: **`/docs`**, and click **Save**.
-5. Within 1–2 minutes, verify in browser: `https://codersanket24.github.io/FocusGuard/privacy-policy.html`.
+### A. Hosted Privacy Policy (Live on Vercel — Code Repo Stays Private)
+- Static site ([docs/index.html](../docs/index.html) & [docs/privacy-policy.html](../docs/privacy-policy.html)) is deployed publicly to Vercel project `focusguard` (`prj_H0QrUYmCd6GulLXWt070AYAFxCk2`) with SSO/password protection disabled:
+  - **Overview:** `https://focusguard-sand.vercel.app/`
+  - **Privacy Policy:** `https://focusguard-sand.vercel.app/privacy-policy.html`
+- Your main GitHub repository (`CoderSanket24/FocusGuard`) can remain **Private**—no Kotlin source code is exposed on Vercel.
 
 ### B. Generate Your Release Signing Key & Signed Store Binaries
 1. Copy `keystore.properties.example` to `keystore.properties` (already git-ignored in `.gitignore`).

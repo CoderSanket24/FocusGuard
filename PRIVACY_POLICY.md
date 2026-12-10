@@ -2,8 +2,7 @@
 
 **Effective Date:** December 9, 2026  
 **Developer:** Sanket Botre  
-**Package Name:** `com.sanketbotre.focusguard`  
-**Source & Support:** [https://github.com/CoderSanket24/FocusGuard](https://github.com/CoderSanket24/FocusGuard)
+**Package Name:** `com.sanketbotre.focusguard`
 
 ---
 
@@ -63,9 +62,8 @@ FocusGuard does not knowingly collect personal information from anyone, includin
 
 ---
 
-## 7. Changes & Contact
+## 7. Changes & Developer Information
 
-If this Privacy Policy is updated in a future release, the revised effective date and text will be published here and in the app repository.
+If this Privacy Policy is updated in a future release, the revised effective date and text will be published at this policy page alongside the new app release.
 
-For support or privacy questions, please open an issue at:  
-[https://github.com/CoderSanket24/FocusGuard/issues](https://github.com/CoderSanket24/FocusGuard/issues)
+**Developer:** Sanket Botre (`com.sanketbotre.focusguard`)
