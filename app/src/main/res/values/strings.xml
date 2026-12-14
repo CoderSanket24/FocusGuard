@@ -22,6 +22,12 @@
     <string name="stats_title">Blocks Prevented</string>
     <string name="schedule_title">Study-Hour Schedule</string>
     <string name="schedule_subtitle">Only block short-form feeds during scheduled focus hours</string>
+    <string name="focus_timer_title">Deep Focus Timer</string>
+    <string name="focus_timer_subtitle">Lock in a timed distraction-free sprint on demand</string>
+    <string name="allowance_title">Daily Mindful Allowance</string>
+    <string name="allowance_subtitle">Optional daily budget before auto-exit kicks in</string>
+    <string name="strict_mode_title">Strict Mode</string>
+    <string name="strict_mode_subtitle">Require a mindful pause or PIN before weakening guards</string>
     <string name="disclosure_title">Accessibility Permission Disclosure</string>
     <string name="disclosure_body">To detect when a short-form video player (like YouTube Shorts, Instagram Reels, or LinkedIn Video) opens, FocusGuard uses Android\'s AccessibilityService API.\n\n• What is read: Only UI container IDs in the apps you turn ON.\n• What happens: FocusGuard sends a Back action to exit the short-form player.\n• Strict privacy: FocusGuard requests NO internet permission—nothing is recorded, stored externally, or shared.\n\nTip for UPI/Banking Apps: Payment apps may ask you to turn off Accessibility services while paying. You can enable Android\'s Volume-Key Shortcut in FocusGuard\'s Accessibility settings for quick 3-second toggling.</string>
     <string name="disclosure_agree">Agree &amp; Open Settings</string>

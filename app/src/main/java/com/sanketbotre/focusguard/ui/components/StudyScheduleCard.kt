@@ -39,8 +39,10 @@ import androidx.compose.ui.unit.dp
 import com.sanketbotre.focusguard.R
 import com.sanketbotre.focusguard.data.StudySchedule
 import com.sanketbotre.focusguard.ui.theme.focusSemanticColors
+import java.time.DayOfWeek
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
 import java.util.Locale
 
 private data class SchedulePreset(
@@ -62,6 +64,7 @@ fun StudyScheduleCard(
     isWithinSchedule: Boolean,
     onScheduleEnabledChange: (Boolean) -> Unit,
     onTimesChanged: (LocalTime, LocalTime) -> Unit,
+    onDaysChanged: (Set<DayOfWeek>) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -177,40 +180,70 @@ fun StudyScheduleCard(
                         SCHEDULE_PRESETS.forEach { preset ->
                             val isSelected =
                                 schedule.startTime == preset.start && schedule.endTime == preset.end
-                            Surface(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable { onTimesChanged(preset.start, preset.end) },
-                                shape = RoundedCornerShape(10.dp),
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (isSelected) {
-                                        MaterialTheme.colorScheme.primary
+                            SelectableOptionChip(
+                                label = preset.label,
+                                selected = isSelected,
+                                onClick = { onTimesChanged(preset.start, preset.end) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Text(
+                        text = "ACTIVE DAYS",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        SelectableOptionChip(
+                            label = "Every Day",
+                            selected = schedule.isDaily,
+                            onClick = { onDaysChanged(StudySchedule.ALL_DAYS) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        SelectableOptionChip(
+                            label = "Weekdays",
+                            selected = schedule.isWeekdaysOnly,
+                            onClick = { onDaysChanged(StudySchedule.WEEKDAYS) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        SelectableOptionChip(
+                            label = "Weekends",
+                            selected = schedule.isWeekendsOnly,
+                            onClick = { onDaysChanged(StudySchedule.WEEKENDS) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        DayOfWeek.entries.forEach { day ->
+                            val isDaySelected = day in schedule.activeDays
+                            SelectableOptionChip(
+                                label = day.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
+                                selected = isDaySelected,
+                                onClick = {
+                                    val nextDays = if (isDaySelected) {
+                                        schedule.activeDays - day
                                     } else {
-                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                                        schedule.activeDays + day
                                     }
-                                ),
-                                color = if (isSelected) {
-                                    MaterialTheme.colorScheme.primaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainerLowest
-                                }
-                            ) {
-                                Text(
-                                    text = preset.label,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 8.dp, horizontal = 8.dp),
-                                    textAlign = TextAlign.Center,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = if (isSelected) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    if (nextDays.isNotEmpty()) {
+                                        onDaysChanged(nextDays)
                                     }
-                                )
-                            }
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
                         }
                     }
 

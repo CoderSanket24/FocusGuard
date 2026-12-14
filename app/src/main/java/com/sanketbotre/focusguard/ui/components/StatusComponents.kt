@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sanketbotre.focusguard.BuildConfig
 import com.sanketbotre.focusguard.R
+import com.sanketbotre.focusguard.data.HabitDurationFormatter
 import com.sanketbotre.focusguard.rules.RuleRegistry
 import com.sanketbotre.focusguard.ui.theme.focusSemanticColors
 
@@ -47,6 +48,11 @@ fun StatusBanner(
     isServiceEnabled: Boolean,
     isProtectionPaused: Boolean,
     isWithinSchedule: Boolean,
+    pauseRemainingMs: Long = 0L,
+    isFocusSessionActive: Boolean = false,
+    focusSessionRemainingMs: Long = 0L,
+    remainingAllowanceMs: Long = 0L,
+    isStrictLocked: Boolean = false,
     onEnableServiceClick: () -> Unit,
     onTogglePauseClick: () -> Unit,
     onOpenAccessibilitySettingsClick: () -> Unit,
@@ -82,28 +88,43 @@ fun StatusBanner(
     val statusPillText = when {
         !isServiceEnabled -> "SETUP"
         isProtectionPaused -> "PAUSED"
+        isFocusSessionActive -> "DEEP FOCUS"
         !isWithinSchedule -> "STANDBY"
         else -> "ACTIVE"
     }
 
     val titleText = when {
         !isServiceEnabled -> stringResource(R.string.service_inactive_title)
+        isProtectionPaused && pauseRemainingMs > 0L ->
+            "Paused (${HabitDurationFormatter.formatCountdownMmSs(pauseRemainingMs)})"
         isProtectionPaused -> "Protection Paused"
+        isFocusSessionActive ->
+            "Deep Focus (${HabitDurationFormatter.formatCountdownMmSs(focusSessionRemainingMs)})"
         !isWithinSchedule -> "Outside Study Hours"
         else -> stringResource(R.string.service_active_title)
     }
 
     val subtitleText = when {
         !isServiceEnabled -> "Accessibility permission required"
+        isProtectionPaused && pauseRemainingMs > 0L -> "Auto-resumes when countdown reaches zero"
         isProtectionPaused -> "Tap Resume or Quick Settings tile"
-        !isWithinSchedule -> "Standby until next focus window"
+        isFocusSessionActive -> if (isStrictLocked) {
+            "Sprint active • Guarded by Strict Mode"
+        } else {
+            "Focus Sprint active • Distractions blocked"
+        }
+        !isWithinSchedule -> "Standby until next focus window or Sprint"
+        remainingAllowanceMs > 0L ->
+            "Daily allowance: ${HabitDurationFormatter.formatSecondsAsDuration(remainingAllowanceMs)} left"
+        isStrictLocked -> "Strict Mode lock engaged • Zero tolerance"
         else -> "Blocking distraction feeds locally"
     }
 
     val bodyText = when {
         !isServiceEnabled -> stringResource(R.string.service_inactive_desc)
-        isProtectionPaused -> "FocusGuard is paused via Quick Settings or app toggle. Short-form feeds are currently allowed."
-        !isWithinSchedule -> "Study-Hour Schedule is active and current time is outside your focus window."
+        isProtectionPaused -> "FocusGuard is temporarily paused. Short-form feeds are currently allowed until resumed or timer expires."
+        isFocusSessionActive -> "Deep Focus Timer is active. Monitored short-form feeds stay blocked across all apps."
+        !isWithinSchedule -> "Study-Hour Schedule is on standby right now. Start a Deep Focus Timer anytime to lock in immediately."
         else -> stringResource(R.string.service_active_desc)
     }
 

@@ -10,6 +10,11 @@ sealed class EngineDecision {
     data class Ignored(val reason: String) : EngineDecision()
     data class InCooldown(val packageName: String, val remainingMs: Long) : EngineDecision()
     data class NoMatch(val packageName: String, val result: RuleMatchResult) : EngineDecision()
+    data class AllowedUnderQuota(
+        val rule: AppRule,
+        val result: RuleMatchResult,
+        val remainingAllowanceMs: Long
+    ) : EngineDecision()
     data class DryRunBlocked(val rule: AppRule, val result: RuleMatchResult) : EngineDecision()
     data class Blocked(
         val rule: AppRule,
@@ -36,6 +41,7 @@ class BlockingEngine(
         isDryRun: Boolean = false,
         isProtectionPaused: Boolean = false,
         isWithinStudySchedule: Boolean = true,
+        remainingAllowanceMsProvider: () -> Long = { 0L },
         onTriggerBack: () -> Boolean
     ): EngineDecision {
         if (isProtectionPaused) {
@@ -84,6 +90,11 @@ class BlockingEngine(
         }
         if (!matchResult.isMatch) {
             return EngineDecision.NoMatch(rule.packageName, matchResult)
+        }
+
+        val remainingAllowanceMs = remainingAllowanceMsProvider().coerceAtLeast(0L)
+        if (remainingAllowanceMs > 0L) {
+            return EngineDecision.AllowedUnderQuota(rule, matchResult, remainingAllowanceMs)
         }
 
         if (!debouncer.tryAcquire()) {

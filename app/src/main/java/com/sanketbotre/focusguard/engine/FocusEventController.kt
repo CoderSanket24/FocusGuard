@@ -29,6 +29,7 @@ class FocusEventController(
         isDryRun: Boolean,
         isProtectionPaused: Boolean = false,
         isWithinStudySchedule: Boolean = true,
+        remainingAllowanceMsProvider: () -> Long = { 0L },
         onTriggerBack: () -> Boolean,
         recheckWindowCallback: () -> Unit
     ): EngineDecision {
@@ -60,6 +61,7 @@ class FocusEventController(
             isDryRun = isDryRun,
             isProtectionPaused = isProtectionPaused,
             isWithinStudySchedule = isWithinStudySchedule,
+            remainingAllowanceMsProvider = remainingAllowanceMsProvider,
             onTriggerBack = onTriggerBack
         )
 
@@ -88,6 +90,7 @@ class FocusEventController(
         isDryRun: Boolean,
         isProtectionPaused: Boolean = false,
         isWithinStudySchedule: Boolean = true,
+        remainingAllowanceMsProvider: () -> Long = { 0L },
         onTriggerBack: () -> Boolean,
         recheckWindowCallback: () -> Unit
     ): EngineDecision {
@@ -115,6 +118,7 @@ class FocusEventController(
             isDryRun = isDryRun,
             isProtectionPaused = isProtectionPaused,
             isWithinStudySchedule = isWithinStudySchedule,
+            remainingAllowanceMsProvider = remainingAllowanceMsProvider,
             onTriggerBack = onTriggerBack
         )
 

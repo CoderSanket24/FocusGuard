@@ -5,6 +5,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.DayOfWeek
+import java.time.LocalDateTime
 import java.time.LocalTime
 
 class StudyScheduleTest {
@@ -79,5 +81,38 @@ class StudyScheduleTest {
 
         assertEquals(LocalTime.NOON, StudySchedule.fromMinutesOfDay(-1, LocalTime.NOON))
         assertEquals(LocalTime.NOON, StudySchedule.fromMinutesOfDay(1440, LocalTime.NOON))
+    }
+
+    @Test
+    fun `weekday and overnight schedules handle active day carry-over accurately`() {
+        val schedule = StudySchedule(
+            enabled = true,
+            startTime = LocalTime.of(22, 0),
+            endTime = LocalTime.of(6, 0),
+            activeDays = StudySchedule.WEEKDAYS
+        )
+
+        // Friday 2026-12-11 22:30 -> Friday night is a weekday start -> allowed
+        assertTrue(schedule.isBlockingAllowed(LocalDateTime.of(2026, 12, 11, 22, 30)))
+        // Saturday 2026-12-12 02:00 -> carries over from Friday night -> allowed
+        assertTrue(schedule.isBlockingAllowed(LocalDateTime.of(2026, 12, 12, 2, 0)))
+        // Saturday 2026-12-12 22:30 -> Saturday night not in WEEKDAYS -> not allowed
+        assertFalse(schedule.isBlockingAllowed(LocalDateTime.of(2026, 12, 12, 22, 30)))
+        // Sunday 2026-12-13 02:00 -> carries over from Saturday night (inactive) -> not allowed
+        assertFalse(schedule.isBlockingAllowed(LocalDateTime.of(2026, 12, 13, 2, 0)))
+        // Monday 2026-12-14 02:00 -> carries over from Sunday night (inactive) -> not allowed
+        assertFalse(schedule.isBlockingAllowed(LocalDateTime.of(2026, 12, 14, 2, 0)))
+        // Monday 2026-12-14 22:00 -> Monday night starts -> allowed
+        assertTrue(schedule.isBlockingAllowed(LocalDateTime.of(2026, 12, 14, 22, 0)))
+    }
+
+    @Test
+    fun `day encoding decodes cleanly and formats day summaries`() {
+        val weekdays = StudySchedule(activeDays = StudySchedule.WEEKDAYS)
+        assertEquals("Weekdays (Mon–Fri)", weekdays.formatDaysSummary())
+
+        val encoded = StudySchedule.encodeDays(setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY))
+        assertEquals(setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY), StudySchedule.decodeDays(encoded))
+        assertEquals(StudySchedule.ALL_DAYS, StudySchedule.decodeDays(null))
     }
 }

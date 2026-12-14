@@ -9,9 +9,9 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import com.sanketbotre.focusguard.MainActivity
 import com.sanketbotre.focusguard.R
+import com.sanketbotre.focusguard.data.HabitDurationFormatter
 import com.sanketbotre.focusguard.data.PrefsManager
 import com.sanketbotre.focusguard.util.AccessibilityUtils
-import java.time.LocalTime
 
 data class TilePresentation(
     val state: Int,
@@ -27,7 +27,11 @@ object TileStateResolver {
         isAccessibilityEnabled: Boolean,
         isProtectionPaused: Boolean,
         enabledAppCount: Int,
-        isWithinSchedule: Boolean
+        isWithinSchedule: Boolean,
+        pauseRemainingMs: Long = 0L,
+        isFocusSessionActive: Boolean = false,
+        focusSessionRemainingMs: Long = 0L,
+        isStrictLocked: Boolean = false
     ): TilePresentation {
         if (!isAccessibilityEnabled) {
             return TilePresentation(
@@ -44,10 +48,22 @@ object TileStateResolver {
             )
         }
         if (isProtectionPaused) {
+            val subtitle = if (pauseRemainingMs > 0L) {
+                "Paused • ${HabitDurationFormatter.formatCompactRemaining(pauseRemainingMs)}"
+            } else {
+                "Paused"
+            }
             return TilePresentation(
                 state = Tile.STATE_INACTIVE,
-                subtitle = "Paused",
+                subtitle = subtitle,
                 opensAppOnClick = false
+            )
+        }
+        if (isFocusSessionActive) {
+            return TilePresentation(
+                state = Tile.STATE_ACTIVE,
+                subtitle = "Focus • ${HabitDurationFormatter.formatCompactRemaining(focusSessionRemainingMs)}",
+                opensAppOnClick = isStrictLocked
             )
         }
         if (!isWithinSchedule) {
@@ -58,16 +74,22 @@ object TileStateResolver {
             )
         }
         val appWord = if (enabledAppCount == 1) "app" else "apps"
+        val subtitle = if (isStrictLocked) {
+            "Active • Locked"
+        } else {
+            "Active • $enabledAppCount $appWord"
+        }
         return TilePresentation(
             state = Tile.STATE_ACTIVE,
-            subtitle = "Active • $enabledAppCount $appWord",
-            opensAppOnClick = false
+            subtitle = subtitle,
+            opensAppOnClick = isStrictLocked
         )
     }
 }
 
 /**
- * Quick Settings tile allowing one-tap pausing/resuming of FocusGuard from the notification shade.
+ * Quick Settings tile allowing one-tap pausing/resuming of FocusGuard from the notification shade,
+ * while respecting Strict Mode anti-impulse lock rules.
  */
 class FocusGuardTileService : TileService() {
 
@@ -86,22 +108,30 @@ class FocusGuardTileService : TileService() {
             return
         }
 
-        val nextPaused = !prefsManager.isProtectionPaused()
-        prefsManager.setProtectionPaused(nextPaused)
+        if (prefsManager.isProtectionPaused()) {
+            prefsManager.resumeProtection()
+        } else {
+            prefsManager.setProtectionPaused(true)
+        }
         refreshTile()
     }
 
     private fun computeCurrentPresentation(prefsManager: PrefsManager): TilePresentation {
         val isServiceEnabled = AccessibilityUtils.isServiceEnabled(this)
-        val isPaused = prefsManager.isProtectionPaused()
+        val status = prefsManager.getEffectiveProtectionStatus()
         val enabledApps = prefsManager.getEnabledPackages().size
-        val withinSchedule = prefsManager.getStudySchedule().isBlockingAllowed(LocalTime.now())
+        val strictLocked = prefsManager.getStrictModeConfig()
+            .isCurrentlyEnforced(status.isBlockingWindowActive)
 
         return TileStateResolver.resolve(
             isAccessibilityEnabled = isServiceEnabled,
-            isProtectionPaused = isPaused,
+            isProtectionPaused = status.isEffectivelyPaused,
             enabledAppCount = enabledApps,
-            isWithinSchedule = withinSchedule
+            isWithinSchedule = status.isBlockingWindowActive,
+            pauseRemainingMs = status.pauseRemainingMs,
+            isFocusSessionActive = status.isFocusSessionActive,
+            focusSessionRemainingMs = status.focusSessionRemainingMs,
+            isStrictLocked = strictLocked
         )
     }
 
