@@ -312,4 +312,48 @@ class BlockingEngineTest {
         assertEquals(0, inspectorCalls)
         assertEquals(0, backCalls)
     }
+
+    @Test
+    fun `daily allowance grants AllowedUnderQuota without debouncing then blocks immediately when exhausted`() {
+        var nowMs = 10_000L
+        val debouncer = Debouncer(cooldownMs = 750L, timeProvider = { nowMs })
+        val engine = BlockingEngine(debouncer = debouncer)
+        val ytShorts = loadInspector("youtube_shorts_player.xml")
+
+        var remainingAllowanceMs = 5_000L
+        var backCalls = 0
+
+        val allowedDecision = engine.processEvent(
+            eventType = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
+            eventPackageName = TargetAppSignatures.YouTube.PACKAGE_NAME,
+            rootPackageName = TargetAppSignatures.YouTube.PACKAGE_NAME,
+            inspectorProvider = { ytShorts },
+            remainingAllowanceMsProvider = { remainingAllowanceMs },
+            onTriggerBack = {
+                backCalls++
+                true
+            }
+        )
+        assertTrue(allowedDecision is EngineDecision.AllowedUnderQuota)
+        assertEquals(5_000L, (allowedDecision as EngineDecision.AllowedUnderQuota).remainingAllowanceMs)
+        assertEquals(0, backCalls)
+        assertFalse(debouncer.isInCooldown())
+
+        // Quota reaches zero 50ms later -> blocks immediately with no leftover cooldown delay
+        nowMs += 50L
+        remainingAllowanceMs = 0L
+        val exhaustedDecision = engine.processEvent(
+            eventType = AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
+            eventPackageName = TargetAppSignatures.YouTube.PACKAGE_NAME,
+            rootPackageName = TargetAppSignatures.YouTube.PACKAGE_NAME,
+            inspectorProvider = { ytShorts },
+            remainingAllowanceMsProvider = { remainingAllowanceMs },
+            onTriggerBack = {
+                backCalls++
+                true
+            }
+        )
+        assertTrue(exhaustedDecision is EngineDecision.Blocked)
+        assertEquals(1, backCalls)
+    }
 }

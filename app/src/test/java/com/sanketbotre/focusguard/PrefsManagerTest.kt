@@ -2,6 +2,9 @@ package com.sanketbotre.focusguard
 
 import android.content.SharedPreferences
 import com.sanketbotre.focusguard.data.PrefsManager
+import com.sanketbotre.focusguard.data.StrictLockScope
+import com.sanketbotre.focusguard.data.StrictUnlockMethod
+import com.sanketbotre.focusguard.data.StudySchedule
 import com.sanketbotre.focusguard.reconnaissance.TargetAppSignatures
 import com.sanketbotre.focusguard.rules.InstagramReelsRule
 import com.sanketbotre.focusguard.rules.LinkedInVideoRule
@@ -10,6 +13,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -216,5 +220,62 @@ class PrefsManagerTest {
         assertEquals(2, prefsManager.getAppBlocksCount(TargetAppSignatures.YouTube.PACKAGE_NAME))
         assertEquals(1, prefsManager.getAppBlocksCount(TargetAppSignatures.Instagram.PACKAGE_NAME))
         assertEquals(0, prefsManager.getAppBlocksCount(TargetAppSignatures.LinkedIn.PACKAGE_NAME))
+    }
+
+    @Test
+    fun `timed pause auto-resumes after deadline and focus session clears existing pause`() {
+        val prefsManager = PrefsManager(FakeSharedPreferences())
+
+        val paused = prefsManager.pauseForDuration(durationMinutes = 15, nowEpochMs = 1_000L)
+        assertTrue(paused.isPaused)
+        assertTrue(prefsManager.getPauseState(nowEpochMs = 500_000L).isPaused)
+
+        // Past 15m deadline -> auto-resumes cleanly
+        val expired = prefsManager.getPauseState(nowEpochMs = 1_000L + 15 * 60_000L)
+        assertFalse(expired.isPaused)
+        assertFalse(prefsManager.isProtectionPaused(nowEpochMs = 2_000L + 15 * 60_000L))
+
+        // Pause again then start a Focus Session -> clears pause immediately
+        prefsManager.pauseForDuration(durationMinutes = 30, nowEpochMs = 2_000_000L)
+        val session = prefsManager.startFocusSession(durationMinutes = 25, nowEpochMs = 2_005_000L)
+        assertFalse(prefsManager.isProtectionPaused(nowEpochMs = 2_005_000L))
+        assertTrue(session.isActive(2_005_000L))
+        assertFalse(prefsManager.getFocusSessionState(nowEpochMs = 2_005_000L + 25 * 60_000L).isActive(2_005_000L + 25 * 60_000L))
+    }
+
+    @Test
+    fun `persists schedule days, strict mode PIN, and daily allowance rollover`() {
+        val prefsManager = PrefsManager(FakeSharedPreferences())
+        val day1 = LocalDate.of(2026, 12, 14)
+        val day2 = LocalDate.of(2026, 12, 15)
+
+        // Schedule active days
+        prefsManager.setScheduleDays(StudySchedule.WEEKDAYS)
+        assertEquals(StudySchedule.WEEKDAYS, prefsManager.getStudySchedule().activeDays)
+        assertFalse(DayOfWeek.SATURDAY in prefsManager.getStudySchedule().activeDays)
+
+        // Strict Mode & PIN verification
+        prefsManager.setStrictModeEnabled(true)
+        prefsManager.setStrictLockScope(StrictLockScope.ALWAYS)
+        prefsManager.setStrictPin("2580")
+        val strict = prefsManager.getStrictModeConfig()
+        assertTrue(strict.enabled)
+        assertEquals(StrictUnlockMethod.PIN_LOCK, strict.effectiveUnlockMethod())
+        assertEquals(StrictLockScope.ALWAYS, strict.lockScope)
+        assertTrue(prefsManager.verifyStrictPin("2580"))
+        assertFalse(prefsManager.verifyStrictPin("9999"))
+
+        prefsManager.clearStrictPin()
+        assertEquals(StrictUnlockMethod.WAIT_DELAY, prefsManager.getStrictModeConfig().effectiveUnlockMethod())
+
+        // Daily Allowance tracking & midnight rollover
+        prefsManager.setDailyAllowanceLimitMinutes(5)
+        prefsManager.addAllowanceUsageMs(120_000L, day1)
+        prefsManager.addAllowanceUsageMs(300_000L, day1) // Capped cleanly at 5m = 300_000ms
+        assertEquals(300_000L, prefsManager.getDailyAllowanceState(day1).usedMsToday)
+        assertEquals(0L, prefsManager.getDailyAllowanceState(day1).remainingMs())
+
+        // Next day resets usedMs to 0 while keeping limit = 5m
+        assertEquals(300_000L, prefsManager.getDailyAllowanceState(day2).remainingMs())
     }
 }

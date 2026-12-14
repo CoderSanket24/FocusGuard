@@ -35,6 +35,7 @@ fun AppTogglesCard(
     ruleStates: Map<String, Boolean>,
     isServiceActive: Boolean,
     onRuleToggle: (AppRule, Boolean) -> Unit,
+    isStrictLocked: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val enabledCount = rules.count { ruleStates[it.prefKey] ?: true }
@@ -82,10 +83,10 @@ fun AppTogglesCard(
                     }
                 ) {
                     Text(
-                        text = if (enabledCount > 0) {
-                            "$enabledCount / ${rules.size} active"
-                        } else {
-                            "Dormant"
+                        text = when {
+                            enabledCount <= 0 -> "Dormant"
+                            isStrictLocked -> "$enabledCount / ${rules.size} locked"
+                            else -> "$enabledCount / ${rules.size} active"
                         },
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         style = MaterialTheme.typography.labelSmall,
